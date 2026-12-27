@@ -36,6 +36,7 @@ import type {
   RobotVoiceName,
   SubjectId,
 } from "./types";
+import { apiUrl, hasBackendApi } from "./utils/apiConfig";
 import {
   deleteCustomLesson,
   loadCompletedLessons,
@@ -418,11 +419,15 @@ export default function App() {
   };
 
   const handleAskQuestion = async (question: string) => {
-    if (!isOnline) {
+    if (!isOnline || !hasBackendApi()) {
       showNotice(
-        language === "hi"
-          ? "इंटरनेट बंद है। नए सवाल पूछने के लिए इंटरनेट चालू करें—डाउनलोड किए गए पाठ अभी भी चल रहे हैं।"
-          : "You are offline. Connect to the internet to ask new questions—your downloaded lessons still work."
+        !hasBackendApi()
+          ? language === "hi"
+            ? "इस ऑफलाइन APK में लाइव AI सर्वर जुड़ा नहीं है। सभी पाठ, पहाड़े, 3D क्लास और अभ्यास बोर्ड पूरी तरह काम कर रहे हैं!"
+            : "This standalone APK has no live AI server connected yet. All lessons, tables, 3D class, and board practice work fully!"
+          : language === "hi"
+            ? "इंटरनेट बंद है। नए सवाल पूछने के लिए इंटरनेट चालू करें—डाउनलोड किए गए पाठ अभी भी चल रहे हैं।"
+            : "You are offline. Connect to the internet to ask new questions—your downloaded lessons still work."
       );
       return;
     }
@@ -438,7 +443,7 @@ export default function App() {
     setStepProgress(0);
 
     try {
-      const resp = await fetch("/api/ask-teacher", {
+      const resp = await fetch(apiUrl("/api/ask-teacher"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -479,11 +484,15 @@ export default function App() {
   };
 
   const handleGenerateLesson = async (topic: string, subjectId: SubjectId) => {
-    if (!isOnline) {
+    if (!isOnline || !hasBackendApi()) {
       showNotice(
-        language === "hi"
-          ? "नया पाठ बनाने के लिए इंटरनेट चालू करें।"
-          : "Please connect to the internet to create a new lesson."
+        !hasBackendApi()
+          ? language === "hi"
+            ? "नया AI पाठ बनाने के लिए लाइव सर्वर URL चाहिए। अभी आप सभी पहले से जुड़े पाठ और पहाड़े चला सकते हैं!"
+            : "Generating new AI lessons requires a connected server URL. All bundled lessons and tables work offline!"
+          : language === "hi"
+            ? "नया पाठ बनाने के लिए इंटरनेट चालू करें।"
+            : "Please connect to the internet to create a new lesson."
       );
       return;
     }
@@ -491,7 +500,7 @@ export default function App() {
     setIsGeneratingLesson(true);
     setGesture("think");
     try {
-      const resp = await fetch("/api/generate-lesson", {
+      const resp = await fetch(apiUrl("/api/generate-lesson"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ topic, subjectId, language }),
@@ -543,7 +552,7 @@ export default function App() {
         void speech.speak(res.speechText, { lang: language, onEnd: () => setGesture("idle") });
         return res;
       }
-      if (!isOnline && !payload.imageDataUrl) {
+      if ((!isOnline || !hasBackendApi()) && !payload.imageDataUrl) {
         const res: CheckWorkResponse = {
           isCorrect: false,
           praiseTitle: language === "hi" ? "कोई बात नहीं, फिर से कोशिश करें" : "Good try! Let's check again",
@@ -562,14 +571,18 @@ export default function App() {
       }
     }
 
-    if (!isOnline) {
+    if (!isOnline || !hasBackendApi()) {
       const res: CheckWorkResponse = {
         isCorrect: true,
         praiseTitle: language === "hi" ? "ऑफलाइन अभ्यास" : "Offline Practice",
         speechText:
-          language === "hi"
-            ? "इंटरनेट बंद होने के कारण हाथ से लिखे चित्र की AI जाँच नहीं हो सकी। जब इंटरनेट चालू हो तो 'टीचर जाँचो' दबाएँ।"
-            : "Handwriting image checking needs internet. Your drawing stays ready—connect online and tap Check My Work!",
+          !hasBackendApi()
+            ? language === "hi"
+              ? "चित्र की AI जाँच के लिए लाइव सर्वर URL चाहिए। लिखित उत्तर तुरंत जाँचे जाते हैं!"
+              : "AI image checking requires a connected server URL. Typed answers are checked instantly!"
+            : language === "hi"
+              ? "इंटरनेट बंद होने के कारण हाथ से लिखे चित्र की AI जाँच नहीं हो सकी। जब इंटरनेट चालू हो तो 'टीचर जाँचो' दबाएँ।"
+              : "Handwriting image checking needs internet. Your drawing stays ready—connect online and tap Check My Work!",
         boardCorrection: expected || undefined,
         tip: language === "hi" ? "बोर्ड के गाइड से अपना अक्षर मिलाएँ।" : "Compare your writing with the dotted board guide.",
         gesture: "explain",
@@ -581,7 +594,7 @@ export default function App() {
     setIsCheckingWork(true);
     setGesture("think");
     try {
-      const resp = await fetch("/api/check-work", {
+      const resp = await fetch(apiUrl("/api/check-work"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -999,8 +1012,8 @@ export default function App() {
                       className="h-10 rounded-lg border border-[#DCE4EE] dark:border-slate-700 bg-white dark:bg-slate-800 px-2 text-xs font-medium text-[#1E293B] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/25"
                     >
                       <option value="Kore">Kore (Warm Mam)</option>
-                      <option value="Zephyr">Zephyr (Bright)</option>
-                      <option value="Puck">Puck (Cheerful)</option>
+                      <option value="Aoede">Aoede (Sweet Mam)</option>
+                      <option value="Zephyr">Zephyr (Bright Mam)</option>
                     </select>
 
                     <button

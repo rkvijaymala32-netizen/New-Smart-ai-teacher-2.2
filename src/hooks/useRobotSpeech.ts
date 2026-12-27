@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AppLanguage, RobotVoiceName } from "../types";
+import { apiUrl, getNativeTtsPlugin, hasBackendApi } from "../utils/apiConfig";
 
 export interface UseRobotSpeechOptions {
   language: AppLanguage;
@@ -39,14 +40,19 @@ function getBestLocalVoice(lang: AppLanguage): SpeechSynthesisVoice | null {
   const voices = window.speechSynthesis.getVoices();
   if (!voices.length) return null;
 
+  const malePattern = /\b(madhur|prabhat|ravi|hemant|male|david|mark|daniel|alex|guy|andrew|brian|christopher|eric|roger|steffan|george|ryan|thomas)\b/i;
+  const femalePattern = /(swara|heera|neerja|kavya|lekha|kalpana|aditi|raveena|priya|ananya|isha|divya|female|woman|hia|hid|hie|ena|enc|google हिन्दी|samantha|aria|zira|susan)/i;
+
   const targetPrefixes = lang === "hi" ? ["hi-IN", "hi"] : ["en-IN", "en-US", "en-GB", "en"];
   for (const prefix of targetPrefixes) {
-    const exact = voices.find((v) => v.lang.toLowerCase().startsWith(prefix.toLowerCase()) && /google|natural|neural|microsoft|swara|madhur|neerja/i.test(v.name));
-    if (exact) return exact;
-    const anyMatch = voices.find((v) => v.lang.toLowerCase().startsWith(prefix.toLowerCase()));
-    if (anyMatch) return anyMatch;
+    const langVoices = voices.filter((v) => v.lang.toLowerCase().startsWith(prefix.toLowerCase()));
+    const exactFemale = langVoices.find((v) => femalePattern.test(v.name) && !malePattern.test(v.name));
+    if (exactFemale) return exactFemale;
+    const nonMale = langVoices.find((v) => !malePattern.test(v.name));
+    if (nonMale) return nonMale;
+    if (langVoices.length) return langVoices[0];
   }
-  return voices[0] ?? null;
+  return voices.find((v) => femalePattern.test(v.name) && !malePattern.test(v.name)) ?? voices[0] ?? null;
 }
 
 function blobToBase64(blob: Blob): Promise<string> {
@@ -136,6 +142,10 @@ export function useRobotSpeech({
       }
       sourceRef.current = null;
     }
+    const nativeTts = getNativeTtsPlugin();
+    if (nativeTts) {
+      nativeTts.stop().catch(() => {});
+    }
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       try {
         window.speechSynthesis.cancel();
@@ -194,7 +204,46 @@ export function useRobotSpeech({
   const playWithBrowserTTS = useCallback(
     (text: string, lang: AppLanguage, token: number, onEnd?: () => void) => {
       if (token !== sessionTokenRef.current) return;
-      if (muted || typeof window === "undefined" || !("speechSynthesis" in window)) {
+      if (muted) {
+        setVoiceEngineLabel("visual");
+        setIsSpeaking(true);
+        startSyllableCadence(text, rate, onEnd, token);
+        return;
+      }
+
+      // On Android APK (Capacitor), use native Google Text-to-Speech so Hindi/English voice works on Xiaomi/MIUI & all devices!
+      const nativeTts = getNativeTtsPlugin();
+      if (nativeTts) {
+        setVoiceEngineLabel("offline");
+        setIsSpeaking(true);
+        startSyllableCadence(text, rate, undefined, token);
+        nativeTts
+          .speak({
+            text,
+            lang: lang === "hi" ? "hi-IN" : "en-IN",
+            rate: Math.min(1.22, Math.max(0.75, rate)),
+            pitch: 1.14,
+            volume: 1.0,
+          })
+          .then(() => {
+            if (token !== sessionTokenRef.current) return;
+            if (fallbackTimerRef.current !== null) {
+              window.clearInterval(fallbackTimerRef.current);
+              fallbackTimerRef.current = null;
+            }
+            mouthLevelRef.current = 0;
+            setIsSpeaking(false);
+            onEnd?.();
+          })
+          .catch(() => {
+            if (token !== sessionTokenRef.current) return;
+            // Fallback to cadence visual mode if device has no TTS engine installed
+            startSyllableCadence(text, rate, onEnd, token);
+          });
+        return;
+      }
+
+      if (typeof window === "undefined" || !("speechSynthesis" in window)) {
         setVoiceEngineLabel("visual");
         setIsSpeaking(true);
         startSyllableCadence(text, rate, onEnd, token);
@@ -208,8 +257,8 @@ export function useRobotSpeech({
       utterance.lang = lang === "hi" ? "hi-IN" : "en-IN";
       const chosenVoice = getBestLocalVoice(lang);
       if (chosenVoice) utterance.voice = chosenVoice;
-      utterance.rate = Math.min(1.35, Math.max(0.72, rate));
-      utterance.pitch = 1.06; // Slightly friendly robotic brightness
+      utterance.rate = Math.min(1.3, Math.max(0.72, rate));
+      utterance.pitch = 1.16;
 
       let finished = false;
       const finish = () => {
@@ -359,14 +408,14 @@ export function useRobotSpeech({
         }
       }
 
-      // 3. Try crystal-clear Gemini 3.8 Studio Voice when online
-      if (useStudioVoice && isOnline) {
+      // 3. Try crystal-clear Gemini 3.8 Studio Voice when backend API & internet are available
+      if (useStudioVoice && isOnline && hasBackendApi()) {
         setIsLoadingVoice(true);
         const controller = new AbortController();
         abortRef.current = controller;
 
         try {
-          const resp = await fetch("/api/tts", {
+          const resp = await fetch(apiUrl("/api/tts"), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -464,8 +513,8 @@ export function useRobotSpeech({
 
       stop();
 
-      // Prefer MediaRecorder + Gemini 3.5 Transcribe for razor-sharp Hindi & English accuracy!
-      if (typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== "undefined") {
+      // Prefer MediaRecorder + Gemini 3.5 Transcribe when backend API is available
+      if (hasBackendApi() && typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== "undefined") {
         try {
           const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
           const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
@@ -493,7 +542,7 @@ export function useRobotSpeech({
             setIsTranscribing(true);
             try {
               const audioBase64 = await blobToBase64(blob);
-              const resp = await fetch("/api/transcribe", {
+              const resp = await fetch(apiUrl("/api/transcribe"), {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({

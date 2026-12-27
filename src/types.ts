@@ -10,7 +10,7 @@ export type RobotGesture =
   | "celebrate"
   | "listen";
 
-export type RobotVoiceName = "Puck" | "Zephyr" | "Kore";
+export type RobotVoiceName = "Kore" | "Aoede" | "Zephyr";
 
 export type ChalkTone = "white" | "yellow" | "blue" | "pink" | "green";
 

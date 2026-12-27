@@ -1,0 +1,11 @@
+{
+  "appId": "com.smartkids.aischool",
+  "appName": "Smart Kids AI School",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

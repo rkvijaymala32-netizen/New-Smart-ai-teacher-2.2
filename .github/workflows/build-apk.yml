@@ -1,0 +1,107 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: ["main", "master"]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Install web dependencies
+        run: npm install --legacy-peer-deps --no-audit --no-fund
+
+      - name: TypeScript check
+        run: npm run lint
+
+      - name: Build production web bundle
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || '' }}
+        run: npm run build
+
+      - name: Remove dev screenshots and zip from APK bundle
+        run: |
+          rm -rf dist/assets/aistudio
+          rm -f dist/*.zip
+
+      - name: Install Capacitor Android & Native TTS
+        run: npm install --no-save --legacy-peer-deps @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor-community/text-to-speech@6
+
+      - name: Create Android project
+        run: npx cap add android
+
+      - name: Configure Android permissions for TTS & Microphone
+        run: |
+          node --input-type=commonjs -e '
+          const fs = require("fs");
+          const p = "android/app/src/main/AndroidManifest.xml";
+          let xml = fs.readFileSync(p, "utf8");
+          const extras = [
+            "    <uses-permission android:name=\"android.permission.RECORD_AUDIO\" />",
+            "    <uses-permission android:name=\"android.permission.MODIFY_AUDIO_SETTINGS\" />",
+          ];
+          for (const line of extras) {
+            if (!xml.includes(line.trim())) {
+              xml = xml.replace("</manifest>", line + "\n</manifest>");
+            }
+          }
+          if (!xml.includes("android.intent.action.TTS_SERVICE")) {
+            const queries =
+              "    <queries>\n" +
+              "        <intent>\n" +
+              "            <action android:name=\"android.intent.action.TTS_SERVICE\" />\n" +
+              "        </intent>\n" +
+              "    </queries>\n";
+            xml = xml.replace("</manifest>", queries + "</manifest>");
+          }
+          fs.writeFileSync(p, xml);
+          '
+
+      - name: Apply Smart Kids AI School app icon
+        run: |
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          for dir in mipmap-mdpi:48 mipmap-hdpi:72 mipmap-xhdpi:96 mipmap-xxhdpi:144 mipmap-xxxhdpi:192; do
+            folder="${dir%%:*}"
+            size="${dir##*:}"
+            target="android/app/src/main/res/$folder"
+            if [ -d "$target" ] && [ -f "public/pwa-512x512.png" ]; then
+              if command -v convert >/dev/null 2>&1; then
+                convert public/pwa-512x512.png -resize "${size}x${size}" "$target/ic_launcher.png" || true
+                convert public/pwa-512x512.png -resize "${size}x${size}" "$target/ic_launcher_round.png" || true
+              else
+                cp public/pwa-512x512.png "$target/ic_launcher.png" || true
+                cp public/pwa-512x512.png "$target/ic_launcher_round.png" || true
+              fi
+            fi
+          done
+
+      - name: Sync web bundle into Android
+        run: npx cap sync android
+
+      - name: Build Debug APK
+        run: |
+          chmod +x android/gradlew
+          cd android && ./gradlew assembleDebug --no-daemon
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Smart-Kids-AI-School-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30

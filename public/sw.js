@@ -1,4 +1,4 @@
-const CACHE_NAME = "smartkids-ai-school-v3";
+const CACHE_NAME = "smartkids-ai-school-v4";
 const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icon.svg", "/assets/teacher-cutout.png"];
 
 self.addEventListener("install", (event) => {

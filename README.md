@@ -103,7 +103,16 @@ smart-kids-ai-school/
    npm start
    ```
 
+## Build Android APK (Free via GitHub Actions)
+
+This repository includes `.github/workflows/build-apk.yml` using Capacitor 7 and native Android Text-to-Speech:
+
+1. Push the project to GitHub (`main` or `master`).
+2. Open the **Actions** tab → **Build Android APK** → select the latest green run.
+3. Under **Artifacts**, download **`Smart-Kids-AI-School-APK`**, extract the ZIP, and install `app-debug.apk` on your Android phone.
+4. *(Optional)* To enable live Gemini Studio Voice, Voice Q&A, Handwriting Check, and Custom AI Lessons inside the APK over the internet, add your deployed backend URL as a GitHub Actions Repository Variable named `VITE_API_BASE_URL` and re-run the workflow.
+
 ## Note on AI & Offline Mode
 
-- Basic English, Mathematics, Tables (2–20), Hindi, Science, GK lessons, the video-style 3D classroom, finger drawing practice, and browser speech fallback work **even without an internet connection or API key**.
+- Basic English, Mathematics, Tables (2–20), Hindi, Science, GK lessons, the video-style 3D classroom, finger drawing practice, and Android/browser speech fallback work **even without an internet connection or API key**.
 - Live AI Q&A (`/api/ask-teacher`), custom lesson generation (`/api/generate-lesson`), handwriting image checks (`/api/check-work`), Studio Voice (`/api/tts`), and audio transcription (`/api/transcribe`) require internet access and a valid `GEMINI_API_KEY`.

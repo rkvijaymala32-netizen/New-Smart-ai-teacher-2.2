@@ -951,14 +951,29 @@ export const ClassroomScene3D: React.FC<ClassroomScene3DProps> = ({
     const teacherPivot = new THREE.Group();
     robotRoot.add(teacherPivot);
 
-    // Load crisp transparent full-body portrait cutout of the class teacher
+    // Load crisp transparent full-body portrait cutout onto a live 2x canvas for real lip-sync & eye blinks!
     const teacherHeight = 2.68;
     const teacherDefaultAspect = 298 / 1024;
-    const teacherGeo = new THREE.PlaneGeometry(teacherHeight * teacherDefaultAspect, teacherHeight);
+    const teacherGeo = new THREE.PlaneGeometry(teacherHeight * teacherDefaultAspect, teacherHeight, 14, 36);
     teacherGeo.translate(0, teacherHeight / 2, 0); // Anchor bottom cleanly at y = 0 (shoes on floor!)
+
+    const posAttr = teacherGeo.attributes.position as THREE.BufferAttribute;
+    const basePositions = new Float32Array(posAttr.array.length);
+    basePositions.set(posAttr.array);
+
+    const tCanvas = document.createElement("canvas");
+    tCanvas.width = 596;
+    tCanvas.height = 2048;
+    const tCtx = tCanvas.getContext("2d")!;
+    const teacherTex = new THREE.CanvasTexture(tCanvas);
+    teacherTex.colorSpace = THREE.SRGBColorSpace;
+    teacherTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    teacherTex.minFilter = THREE.LinearMipmapLinearFilter;
+    teacherTex.magFilter = THREE.LinearFilter;
 
     const teacherMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
+      map: teacherTex,
       transparent: true,
       alphaTest: 0.05,
       side: THREE.DoubleSide,
@@ -969,26 +984,162 @@ export const ClassroomScene3D: React.FC<ClassroomScene3DProps> = ({
     teacherMesh.visible = false;
     teacherPivot.add(teacherMesh);
 
-    const texLoader = new THREE.TextureLoader();
-    const teacherTex = texLoader.load(
-      "/assets/teacher-cutout.png",
-      (loaded) => {
-        if (loaded.image && loaded.image.width && loaded.image.height) {
-          const aspect = loaded.image.width / loaded.image.height;
-          teacherMesh.scale.x = aspect / teacherDefaultAspect;
-        }
-        loaded.colorSpace = THREE.SRGBColorSpace;
-        loaded.anisotropy = renderer.capabilities.getMaxAnisotropy();
-        teacherMat.map = loaded;
-        teacherMat.needsUpdate = true;
-        teacherMesh.visible = true;
-      },
-      undefined,
-      (err) => {
-        console.error("Failed to load teacher photo cutout:", err);
-      }
+    // Sleek 3D teaching pointer wand that guides eyes to the live chalk line on the board
+    const pointerGroup = new THREE.Group();
+    const pointerStick = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.011, 0.018, 1.32, 10),
+      new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.45, metalness: 0.12 })
     );
-    teacherMat.map = teacherTex;
+    pointerStick.rotation.z = -Math.PI / 2;
+    pointerStick.position.x = 0.66;
+    pointerGroup.add(pointerStick);
+
+    const pointerTip = new THREE.Mesh(
+      new THREE.SphereGeometry(0.036, 12, 10),
+      new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xeab308, emissiveIntensity: 0.55, roughness: 0.25, metalness: 0.5 })
+    );
+    pointerTip.position.x = 1.32;
+    pointerGroup.add(pointerTip);
+    pointerGroup.position.set(0.32, 1.62, 0.16);
+    pointerGroup.visible = false;
+    teacherPivot.add(pointerGroup);
+
+    let teacherImg: HTMLImageElement | null = null;
+    let eyelidSkinL = "rgb(192,146,118)";
+    let eyelidSkinR = "rgb(186,140,114)";
+    let faceDirty = true;
+
+    const sampleRgb = (x: number, y: number, fallback: string) => {
+      try {
+        const d = tCtx.getImageData(x, y, 1, 1).data;
+        if (d[3] > 200) return `rgb(${d[0]},${d[1]},${d[2]})`;
+      } catch {
+        // ignore readback errors
+      }
+      return fallback;
+    };
+
+    const renderTeacherFace = (mouthOpen: number, blinkAmt: number, tSec: number) => {
+      if (!teacherImg) return;
+      // Redraw only top 200px face crop (596x400 on 2x canvas) for ultra-fast 60fps animation
+      tCtx.clearRect(0, 0, 596, 400);
+      tCtx.drawImage(teacherImg, 0, 0, 298, 200, 0, 0, 596, 400);
+
+      // 1. Live Lip-Sync Mouth Animation on her actual lips (x=296, y=290 in 2x coords)
+      if (mouthOpen > 0.04) {
+        const cx = 296;
+        const cy = 290;
+        const openH = Math.min(20, mouthOpen * 19.5);
+        const wFactor = 0.85 + Math.sin(tSec * 12.8) * 0.15;
+        const rx = 34 * wFactor;
+        const ry = Math.max(2.5, openH * 0.56);
+
+        // Gently shift her real lower lip & chin sliver downward so her own mouth opens
+        tCtx.save();
+        tCtx.beginPath();
+        tCtx.ellipse(cx, cy + openH * 0.55 + 10, rx + 10, 18, 0.06, 0, Math.PI * 2);
+        tCtx.clip();
+        tCtx.drawImage(
+          teacherImg,
+          (cx - (rx + 12)) / 2,
+          (cy - 2) / 2,
+          (rx * 2 + 24) / 2,
+          20,
+          cx - (rx + 12),
+          cy + openH * 0.65,
+          rx * 2 + 24,
+          40
+        );
+        tCtx.restore();
+
+        // Warm natural inner mouth cavity
+        tCtx.save();
+        tCtx.translate(cx, cy + openH * 0.14);
+        tCtx.rotate(0.06);
+        tCtx.beginPath();
+        tCtx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+        const mGrad = tCtx.createLinearGradient(0, -ry, 0, ry);
+        mGrad.addColorStop(0, "#3b1316");
+        mGrad.addColorStop(0.55, "#23090c");
+        mGrad.addColorStop(1, "#5c2026");
+        tCtx.fillStyle = mGrad;
+        tCtx.fill();
+
+        // Subtle ivory upper teeth gleam when speaking
+        tCtx.beginPath();
+        tCtx.ellipse(0, -ry * 0.58, rx * 0.72, Math.max(1.8, ry * 0.36), 0, 0, Math.PI);
+        tCtx.fillStyle = "rgba(250,242,235,0.88)";
+        tCtx.fill();
+
+        // Soft warm inner tongue hint on wide vowels
+        if (mouthOpen > 0.32) {
+          tCtx.beginPath();
+          tCtx.ellipse(0, ry * 0.58, rx * 0.54, ry * 0.36, 0, Math.PI, Math.PI * 2);
+          tCtx.fillStyle = "rgba(168,78,82,0.58)";
+          tCtx.fill();
+        }
+        tCtx.restore();
+
+        // Soft natural bottom lip highlight edge
+        tCtx.save();
+        tCtx.translate(cx, cy + openH * 0.68);
+        tCtx.rotate(0.06);
+        tCtx.strokeStyle = "rgba(196,120,112,0.72)";
+        tCtx.lineWidth = 3;
+        tCtx.beginPath();
+        tCtx.arc(0, 0, rx * 0.85, 0.18, Math.PI - 0.18);
+        tCtx.stroke();
+        tCtx.restore();
+      }
+
+      // 2. Natural Eye Blinking over both real eyes (252,202) and (346,210)
+      if (blinkAmt > 0.06) {
+        const drawLid = (ex: number, ey: number, col: string) => {
+          const rx = 26;
+          const ry = 13.5 * blinkAmt;
+          tCtx.save();
+          tCtx.translate(ex, ey);
+          tCtx.rotate(0.08);
+          tCtx.beginPath();
+          tCtx.ellipse(0, -13.5 + ry, rx, Math.max(2, ry + 1.5), 0, 0, Math.PI * 2);
+          tCtx.fillStyle = col;
+          tCtx.fill();
+
+          // Soft dark eyelash line moving downward during blink
+          tCtx.strokeStyle = `rgba(38,24,20,${0.78 * blinkAmt})`;
+          tCtx.lineWidth = 2.6;
+          tCtx.beginPath();
+          tCtx.moveTo(-rx * 0.86, -10 + ry * 1.45);
+          tCtx.quadraticCurveTo(0, -7 + ry * 1.85, rx * 0.86, -10 + ry * 1.45);
+          tCtx.stroke();
+          tCtx.restore();
+        };
+        drawLid(252, 202, eyelidSkinL);
+        drawLid(346, 210, eyelidSkinR);
+      }
+
+      teacherTex.needsUpdate = true;
+    };
+
+    const imgLoader = new Image();
+    imgLoader.crossOrigin = "anonymous";
+    imgLoader.onload = () => {
+      if (disposed) return;
+      teacherImg = imgLoader;
+      const aspect = imgLoader.width / Math.max(1, imgLoader.height);
+      teacherMesh.scale.x = aspect / teacherDefaultAspect;
+      tCtx.clearRect(0, 0, tCanvas.width, tCanvas.height);
+      tCtx.drawImage(imgLoader, 0, 0, tCanvas.width, tCanvas.height);
+      eyelidSkinL = sampleRgb(248, 178, "rgb(192,146,118)");
+      eyelidSkinR = sampleRgb(344, 186, "rgb(186,140,114)");
+      teacherTex.needsUpdate = true;
+      teacherMesh.visible = true;
+      faceDirty = true;
+    };
+    imgLoader.onerror = (err) => {
+      console.error("Failed to load teacher photo cutout:", err);
+    };
+    imgLoader.src = "/assets/teacher-cutout.png";
 
     // Clicking the teacher plays her warm greeting!
     const raycaster = new THREE.Raycaster();
@@ -1020,6 +1171,13 @@ export const ClassroomScene3D: React.FC<ClassroomScene3DProps> = ({
     let lastTime = performance.now();
     let elapsed = 0;
     let teacherLeanZ = 0, teacherTurnY = 0;
+    let teacherPosX = -1.35, teacherPosZ = 0.38;
+    let walkPhase = 0;
+    let nextBlinkAt = 2.6;
+    let blinkTimer = -1;
+    let prevMouthDrawn = -1;
+    let prevBlinkDrawn = -1;
+    let lastFaceDrawTime = 0;
 
     function afterDraw(cb: () => void) {
       const gl = renderer.getContext() as WebGL2RenderingContext;
@@ -1132,20 +1290,20 @@ export const ClassroomScene3D: React.FC<ClassroomScene3DProps> = ({
         let camLerpSpeed = 3.8;
         if (preset === "auto") {
           if (isVideoPlaying) {
-            if (prog < 0.18) {
-              // Shot 1: Warm teacher intro medium close-up
-              _camGoalPos.set(-1.02 + prog * 0.6, 1.62, 4.75 * narrowScale);
-              _camGoalTarget.set(-1.12, 1.48, 0.25);
+            if (prog < 0.2) {
+              // Shot 1: Warm teacher intro medium close-up showing moving lips & blinking eyes clearly!
+              _camGoalPos.set(teacherPosX + 0.14, 1.98, teacherPosZ + 3.05 * narrowScale);
+              _camGoalTarget.set(teacherPosX + 0.02, 1.88, teacherPosZ);
               camLerpSpeed = 2.6;
             } else if (prog < 0.78) {
-              // Shot 2: Smooth focus on blackboard chalk writing (closer for math/diagrams!)
+              // Shot 2: Smooth focus on teacher + blackboard chalk writing (closer for math/diagrams!)
               autoBoardShotActive = true;
               if (hasMathOrDiagram) {
-                _camGoalPos.set(1.18, 2.34, 4.38 * narrowScale);
-                _camGoalTarget.set(1.22, 2.32, -1.95);
+                _camGoalPos.set(0.92, 2.3, 4.75 * narrowScale);
+                _camGoalTarget.set(1.05, 2.28, -1.85);
               } else {
-                _camGoalPos.set(0.32, 2.08, 5.75 * narrowScale);
-                _camGoalTarget.set(0.55, 1.98, -1.25);
+                _camGoalPos.set(0.28, 2.04, 5.85 * narrowScale);
+                _camGoalTarget.set(0.42, 1.92, -1.2);
               }
               camLerpSpeed = 1.9;
             } else {
@@ -1161,8 +1319,8 @@ export const ClassroomScene3D: React.FC<ClassroomScene3DProps> = ({
             camLerpSpeed = 2.2;
           }
         } else if (preset === "teacher") {
-          _camGoalPos.set(-1.12, 1.56, 4.45 * narrowScale);
-          _camGoalTarget.set(-1.35, 1.38, 0.38);
+          _camGoalPos.set(teacherPosX + 0.16, 1.84, teacherPosZ + 3.25 * narrowScale);
+          _camGoalTarget.set(teacherPosX, 1.72, teacherPosZ);
         } else if (preset === "board") {
           _camGoalPos.set(1.28, 2.38, 4.05 * narrowScale);
           _camGoalTarget.set(1.32, 2.35, -2.02);
@@ -1209,40 +1367,157 @@ export const ClassroomScene3D: React.FC<ClassroomScene3DProps> = ({
         gTorus.rotation.x += dt * 0.85;
       }
 
-      // Lifelike gentle teacher breathing, gesture lean & voice-synced speaking ring
+      // === LIFELIKE 3D ANIMATED TEACHER: WALKING, LIP-SYNC, EYE BLINK, HEAD NOD, LEG STRIDE & POINTER ===
       const mouthLevel = mouthLevelRef.current;
-      const breath = 1 + Math.sin(elapsed * 1.8) * 0.008;
-      const speakBounce = speaking ? mouthLevel * 0.022 : 0;
-      teacherPivot.scale.set(1, breath + speakBounce * 0.4, 1);
 
-      let tLean = Math.sin(elapsed * 0.9) * 0.012;
-      let tTurn = autoBoardShotActive ? 0.26 : 0.14;
+      // 1. Live classroom walking path (she actively moves across the stage during lessons!)
+      let targetX = -1.32 + Math.sin(elapsed * 0.42) * 0.14;
+      let targetZ = 0.34 + Math.cos(elapsed * 0.31) * 0.06;
+      if (isVideoPlaying) {
+        if (prog < 0.2) {
+          // Walks forward center-left to welcome students
+          targetX = -1.14 + Math.sin(prog * 14) * 0.06;
+          targetZ = 0.62;
+        } else if (prog < 0.76) {
+          // Walks right beside the blackboard while explaining each line
+          targetX = -0.78 + Math.sin(prog * 9) * 0.1;
+          targetZ = -0.22;
+        } else {
+          // Walks back out to showcase the complete classroom & 3D model
+          targetX = -1.42;
+          targetZ = 0.34;
+        }
+      } else if (listening) {
+        targetX = -1.12;
+        targetZ = 0.56;
+      }
+
+      const prevX = teacherPosX;
+      const prevZ = teacherPosZ;
+      teacherPosX = THREE.MathUtils.damp(teacherPosX, targetX, isVideoPlaying ? 2.4 : 1.4, dt);
+      teacherPosZ = THREE.MathUtils.damp(teacherPosZ, targetZ, isVideoPlaying ? 2.4 : 1.4, dt);
+      robotRoot.position.set(teacherPosX, 0, teacherPosZ);
+
+      const moveDist = Math.hypot(teacherPosX - prevX, teacherPosZ - prevZ);
+      const walkSpeed = Math.min(1, moveDist / Math.max(0.001, dt) * 1.15);
+      walkPhase += dt * (2.6 + walkSpeed * 7.2);
+
+      // 2. Natural blinking schedule (every 2.6s - 4.8s)
+      let blinkAmt = 0;
+      if (elapsed >= nextBlinkAt && blinkTimer < 0) {
+        blinkTimer = 0;
+      }
+      if (blinkTimer >= 0) {
+        blinkTimer += dt;
+        const blinkDur = 0.17;
+        if (blinkTimer <= blinkDur) {
+          blinkAmt = Math.sin((blinkTimer / blinkDur) * Math.PI);
+        } else {
+          blinkTimer = -1;
+          nextBlinkAt = elapsed + 2.6 + Math.random() * 2.2;
+        }
+      }
+
+      // 3. Smooth dynamic lip-sync canvas redraw (throttled cleanly for crisp 60fps!)
+      const targetMouth = speaking ? Math.min(1, mouthLevel * 1.25) : 0;
+      const mouthChanged = Math.abs(targetMouth - prevMouthDrawn) > 0.045;
+      const blinkChanged = Math.abs(blinkAmt - prevBlinkDrawn) > 0.06;
+      if (teacherImg && (faceDirty || ((mouthChanged || blinkChanged) && elapsed - lastFaceDrawTime > 0.032))) {
+        renderTeacherFace(targetMouth, blinkAmt, elapsed);
+        prevMouthDrawn = targetMouth;
+        prevBlinkDrawn = blinkAmt;
+        lastFaceDrawTime = elapsed;
+        faceDirty = false;
+      }
+
+      // 4. REAL 3D sculpted vertex animation (curved 3D volume + head nod + breathing + leg stride!)
+      const stride = walkSpeed * 0.095;
+      const talkNod = speaking ? Math.sin(elapsed * 9.5) * mouthLevel * 0.042 : 0;
+      const headSway = speaking ? Math.sin(elapsed * 2.8) * 0.025 : Math.sin(elapsed * 0.9) * 0.012;
+      const chestBreath = Math.sin(elapsed * 2.2) * 0.022 + (speaking ? mouthLevel * 0.026 : 0);
+
+      for (let i = 0; i < posAttr.count; i++) {
+        const idx = i * 3;
+        const bx = basePositions[idx];
+        const by = basePositions[idx + 1];
+        const bz = basePositions[idx + 2];
+
+        const hNorm = Math.min(1, Math.max(0, by / teacherHeight)); // 0=shoes, 1=top of hair
+        const wNorm = Math.min(1, Math.abs(bx) / 0.42);
+        // Sculpted gentle 3D rounded contour across torso & face so orbiting looks 3D!
+        const round3D = Math.cos(wNorm * Math.PI * 0.46) * (0.045 + Math.sin(hNorm * Math.PI) * 0.075);
+
+        let dx = 0;
+        let dy = 0;
+        let dz = bz + round3D;
+
+        if (hNorm > 0.78) {
+          // Head region: expressive talking nod & tilt
+          const hf = (hNorm - 0.78) / 0.22;
+          dy += talkNod * hf * 0.35;
+          dz += talkNod * hf * 0.85;
+          dx += headSway * hf;
+        } else if (hNorm > 0.45) {
+          // Torso & shoulders: natural breathing & speaking emphasis
+          const tf = Math.sin(((hNorm - 0.45) / 0.33) * Math.PI);
+          dz += chestBreath * tf;
+          dx += Math.sin(elapsed * 2.1) * 0.012 * tf * (speaking ? 1.5 : 0.6);
+        } else {
+          // Legs & feet: alternating left/right walking stride when crossing classroom!
+          const lf = (0.45 - hNorm) / 0.45;
+          const sideSign = bx < 0 ? 1 : -1;
+          const stepCycle = Math.sin(walkPhase) * sideSign;
+          dz += stepCycle * stride * lf;
+          dy += Math.max(0, -stepCycle) * stride * 0.42 * lf;
+        }
+
+        posAttr.setXYZ(i, bx + dx, by + dy, dz);
+      }
+      posAttr.needsUpdate = true;
+
+      // 5. Overall body bounce, walking tilt, gentle camera-aware turn & gesture lean
+      const walkBob = walkSpeed * Math.abs(Math.sin(walkPhase)) * 0.045;
+      const speakBounce = speaking ? mouthLevel * 0.018 : 0;
+      const breath = 1 + Math.sin(elapsed * 2.0) * 0.008;
+      teacherPivot.scale.set(1, breath, 1);
+
+      let tLean = Math.sin(walkPhase) * 0.032 * walkSpeed + Math.sin(elapsed * 0.9) * 0.012;
+      const camYaw = Math.atan2(camera.position.x - teacherPosX, camera.position.z - teacherPosZ);
+      let tTurn = THREE.MathUtils.clamp(camYaw * 0.55, -0.34, 0.34);
+      if (autoBoardShotActive) tTurn = Math.min(0.42, tTurn + 0.18);
+
       if (curGesture === "point_board" || curGesture === "writing") {
-        tLean = -0.045 + Math.sin(elapsed * 2.5) * 0.008;
-        tTurn = 0.28;
-        teacherPivot.position.y = 0;
+        tLean = -0.05 + Math.sin(elapsed * 2.6) * 0.01;
+        tTurn = 0.32;
+        teacherPivot.position.y = walkBob;
       } else if (curGesture === "wave" || curGesture === "celebrate") {
-        tLean = Math.sin(elapsed * 4.2) * 0.03;
-        tTurn = 0.08;
-        teacherPivot.position.y = curGesture === "celebrate" ? Math.abs(Math.sin(elapsed * 5.2)) * 0.04 : 0;
+        tLean = Math.sin(elapsed * 4.4) * 0.036;
+        teacherPivot.position.y = walkBob + (curGesture === "celebrate" ? Math.abs(Math.sin(elapsed * 5.2)) * 0.05 : 0);
       } else if (curGesture === "listen" || listening) {
-        tLean = 0.025;
-        tTurn = 0.06;
-        teacherPivot.position.y = 0;
+        tLean = 0.028;
+        teacherPivot.position.y = walkBob;
       } else if (curGesture === "think" || thinking) {
-        tLean = 0.02;
-        tTurn = 0.18;
-        teacherPivot.position.y = 0;
+        tLean = 0.022;
+        teacherPivot.position.y = walkBob;
       } else {
-        teacherPivot.position.y = speakBounce * 0.5;
+        teacherPivot.position.y = walkBob + speakBounce * 0.5;
       }
 
       teacherLeanZ = THREE.MathUtils.damp(teacherLeanZ, tLean, 6.5, dt);
-      teacherTurnY = THREE.MathUtils.damp(teacherTurnY, tTurn, 6.5, dt);
+      teacherTurnY = THREE.MathUtils.damp(teacherTurnY, tTurn, 5.5, dt);
       teacherPivot.rotation.z = teacherLeanZ;
       teacherPivot.rotation.y = teacherTurnY;
 
-      // Subtle status aura ring on classroom rug beneath shoes (no overlay on her face!)
+      // 6. Animate 3D wooden teaching pointer guiding eyes along active chalk lines!
+      const showPointer = (autoBoardShotActive || curGesture === "point_board" || curGesture === "writing") && isVideoPlaying;
+      pointerGroup.visible = showPointer;
+      if (showPointer) {
+        const lineSwingY = Math.sin(elapsed * 2.2) * 0.12 + (1 - Math.min(1, prog / 0.86)) * 0.25;
+        pointerGroup.rotation.z = THREE.MathUtils.damp(pointerGroup.rotation.z, 0.24 + lineSwingY, 6, dt);
+        pointerGroup.rotation.y = THREE.MathUtils.damp(pointerGroup.rotation.y, 0.42 + Math.sin(elapsed * 1.4) * 0.1, 6, dt);
+      }
+
+      // Subtle status aura ring on classroom rug beneath shoes (moves with her as she walks!)
       if (listening) {
         statusRingMat.color.setHex(0x14b8a6);
         statusRingMat.opacity = 0.35 + Math.sin(elapsed * 6) * 0.18;

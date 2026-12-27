@@ -78,7 +78,7 @@ export function markLessonCompleted(lessonId: string): string[] {
 }
 
 export interface VoicePrefs {
-  voiceName: "Puck" | "Zephyr" | "Kore";
+  voiceName: "Kore" | "Aoede" | "Zephyr";
   rate: number;
   muted: boolean;
   useStudioVoice: boolean;
@@ -93,7 +93,7 @@ export function loadVoicePrefs(): VoicePrefs {
     const parsed = JSON.parse(raw) as Partial<VoicePrefs>;
     return {
       voiceName:
-        parsed.voiceName === "Zephyr" || parsed.voiceName === "Kore" || parsed.voiceName === "Puck"
+        parsed.voiceName === "Aoede" || parsed.voiceName === "Zephyr" || parsed.voiceName === "Kore"
           ? parsed.voiceName
           : "Kore",
       rate: typeof parsed.rate === "number" ? Math.min(1.4, Math.max(0.7, parsed.rate)) : 1,

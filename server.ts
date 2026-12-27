@@ -328,7 +328,7 @@ Do not use markdown or emojis in speechText.`,
 
     const text = clampString(req.body?.text, 750);
     const language = req.body?.language === "en" ? "en" : "hi";
-    const allowedVoices = new Set(["Puck", "Zephyr", "Kore"]);
+    const allowedVoices = new Set(["Kore", "Aoede", "Zephyr"]);
     const requestedVoice = typeof req.body?.voiceName === "string" ? req.body.voiceName : "Kore";
     const voice = allowedVoices.has(requestedVoice) ? requestedVoice : "Kore";
 
