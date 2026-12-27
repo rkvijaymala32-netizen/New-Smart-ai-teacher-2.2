@@ -1,5 +1,5 @@
-const CACHE_NAME = "smartkids-ai-school-v1";
-const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icon.svg"];
+const CACHE_NAME = "smartkids-ai-school-v3";
+const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icon.svg", "/assets/teacher-cutout.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -25,19 +25,16 @@ self.addEventListener("fetch", (event) => {
   // Never cache live API endpoints
   if (url.pathname.startsWith("/api/")) return;
 
+  // Network-first for app updates (HTML/JS/CSS/images) with full offline fallback
   event.respondWith(
-    caches.match(req).then((cached) => {
-      const fetchPromise = fetch(req)
-        .then((networkResp) => {
-          if (networkResp && networkResp.status === 200 && networkResp.type === "basic") {
-            const copy = networkResp.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
-          }
-          return networkResp;
-        })
-        .catch(() => cached || caches.match("/index.html"));
-
-      return cached || fetchPromise;
-    })
+    fetch(req)
+      .then((networkResp) => {
+        if (networkResp && networkResp.status === 200 && networkResp.type === "basic") {
+          const copy = networkResp.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+        }
+        return networkResp;
+      })
+      .catch(() => caches.match(req).then((cached) => cached || caches.match("/index.html")))
   );
 });

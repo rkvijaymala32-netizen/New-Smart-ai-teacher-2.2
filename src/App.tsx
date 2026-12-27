@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   Camera,
   Download,
+  Loader2,
   Mic,
   MicOff,
   Moon,
@@ -51,6 +52,18 @@ import {
 type ActiveTab = "classroom" | "subjects" | "offline" | "ask";
 type StageMode = "3d" | "write" | "board";
 
+function estimateStepDurationSec(text: string, rate: number): number {
+  const cleanLen = text.trim().length;
+  return Math.max(3.5, Math.min(28, (cleanLen * 0.068) / Math.max(0.7, rate)));
+}
+
+function formatClock(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m}:${String(r).padStart(2, "0")}`;
+}
+
 export default function App() {
   const isOnline = useOnlineStatus();
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
@@ -65,7 +78,7 @@ export default function App() {
   });
   const [activeTab, setActiveTab] = useState<ActiveTab>("classroom");
   const [stageMode, setStageMode] = useState<StageMode>("3d");
-  const [cameraPreset, setCameraPreset] = useState<ClassroomCameraPreset>("wide");
+  const [cameraPreset, setCameraPreset] = useState<ClassroomCameraPreset>("auto");
 
   useEffect(() => {
     const root = document.documentElement;
@@ -100,6 +113,8 @@ export default function App() {
 
   const [gesture, setGesture] = useState<RobotGesture>("wave");
   const [isAutoTeaching, setIsAutoTeaching] = useState(false);
+  const [lessonFinished, setLessonFinished] = useState(false);
+  const [stepProgress, setStepProgress] = useState(0);
   const [isAsking, setIsAsking] = useState(false);
   const [isGeneratingLesson, setIsGeneratingLesson] = useState(false);
   const [isCheckingWork, setIsCheckingWork] = useState(false);
@@ -110,6 +125,7 @@ export default function App() {
 
   const autoTeachRef = useRef(false);
   autoTeachRef.current = isAutoTeaching;
+  const stepProgressRef = useRef(0);
 
   const speech = useRobotSpeech({
     language,
@@ -136,6 +152,58 @@ export default function App() {
       : currentStep.speechEn
     : "";
 
+  const currentStepKey = customBoard
+    ? `custom:${customBoard.title}`
+    : `${activeLesson.id}:${stepIndex}:${currentStep?.id ?? ""}`;
+
+  const stepDurations = useMemo(
+    () =>
+      activeLesson.steps.map((st) =>
+        estimateStepDurationSec(language === "hi" ? st.speechHi : st.speechEn, voicePrefs.rate)
+      ),
+    [activeLesson, language, voicePrefs.rate]
+  );
+
+  const totalLessonSec = useMemo(
+    () => stepDurations.reduce((acc, d) => acc + d, 0),
+    [stepDurations]
+  );
+
+  const elapsedLessonSec = useMemo(() => {
+    const prev = stepDurations.slice(0, stepIndex).reduce((acc, d) => acc + d, 0);
+    return prev + (stepDurations[stepIndex] ?? 0) * stepProgress;
+  }, [stepDurations, stepIndex, stepProgress]);
+
+  const nextLesson = useMemo(() => {
+    const idx = CURRICULUM_LESSONS.findIndex((l) => l.id === activeLesson.id);
+    if (idx < 0 || idx >= CURRICULUM_LESSONS.length - 1) return CURRICULUM_LESSONS[0];
+    return CURRICULUM_LESSONS[idx + 1];
+  }, [activeLesson.id]);
+
+  // Reset timeline progress on scene change
+  useEffect(() => {
+    stepProgressRef.current = 0;
+    setStepProgress(0);
+  }, [currentStepKey]);
+
+  // Smooth video progress driver synced to active speech/playback
+  useEffect(() => {
+    if (!speech.isSpeaking) return;
+    const textForDuration = speech.activeCaption || currentStepSpeech;
+    const durMs = estimateStepDurationSec(textForDuration, voicePrefs.rate) * 1000;
+    const startedAt = performance.now() - stepProgressRef.current * durMs;
+
+    const timer = window.setInterval(() => {
+      const next = Math.min(0.97, (performance.now() - startedAt) / Math.max(1000, durMs));
+      stepProgressRef.current = next;
+      setStepProgress(next);
+    }, 90);
+
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [speech.isSpeaking, speech.activeCaption, currentStepSpeech, voicePrefs.rate, currentStepKey]);
+
   // Show temporary friendly notice
   const showNotice = useCallback((msg: string) => {
     setNotice(msg);
@@ -151,25 +219,27 @@ export default function App() {
       setCustomBoard(null);
       setCheckResult(null);
       setInlineAnswer("");
-
-      if (s.mathBreakdown || s.diagramId) {
-        setCameraPreset("wide");
-      }
+      setLessonFinished(false);
+      stepProgressRef.current = 0;
+      setStepProgress(0);
 
       void speech.speak(text, {
         lang: language,
         onEnd: () => {
+          stepProgressRef.current = 1;
+          setStepProgress(1);
           if (continueAuto && autoTeachRef.current) {
             if (idx < lesson.steps.length - 1) {
               const nextIdx = idx + 1;
-              setStepIndex(nextIdx);
               window.setTimeout(() => {
                 if (autoTeachRef.current) {
+                  setStepIndex(nextIdx);
                   speakStep(lesson, nextIdx, true);
                 }
-              }, 750);
+              }, 700);
             } else {
               setIsAutoTeaching(false);
+              setLessonFinished(true);
               setGesture("celebrate");
               setCompletedIds(markLessonCompleted(lesson.id));
             }
@@ -191,13 +261,34 @@ export default function App() {
     }
     setActiveTab("classroom");
     if (stageMode === "write") setStageMode("3d");
+    setLessonFinished(false);
     setIsAutoTeaching(true);
-    speakStep(activeLesson, stepIndex, true);
+    const startIdx = lessonFinished ? 0 : stepIndex;
+    if (lessonFinished) setStepIndex(0);
+    speakStep(activeLesson, startIdx, true);
+  };
+
+  const handleJumpToStep = (targetIdx: number) => {
+    const safeIdx = Math.max(0, Math.min(activeLesson.steps.length - 1, targetIdx));
+    speech.stop();
+    setCustomBoard(null);
+    setCheckResult(null);
+    setInlineAnswer("");
+    setLessonFinished(false);
+    setStepIndex(safeIdx);
+    stepProgressRef.current = 0;
+    setStepProgress(0);
+    const s = activeLesson.steps[safeIdx];
+    if (s) setGesture(s.gesture || "point_board");
+    if (isAutoTeaching) {
+      speakStep(activeLesson, safeIdx, true);
+    }
   };
 
   const handlePrevStep = () => {
     speech.stop();
     setIsAutoTeaching(false);
+    setLessonFinished(false);
     setCustomBoard(null);
     setCheckResult(null);
     setInlineAnswer("");
@@ -225,11 +316,18 @@ export default function App() {
   };
 
   const handleRepeatVoice = () => {
+    setLessonFinished(false);
+    stepProgressRef.current = 0;
+    setStepProgress(0);
     if (customBoard) {
       setGesture("explain");
       void speech.speak(speech.activeCaption || customBoard.title, {
         lang: language,
-        onEnd: () => setGesture("idle"),
+        onEnd: () => {
+          stepProgressRef.current = 1;
+          setStepProgress(1);
+          setGesture("idle");
+        },
       });
       return;
     }
@@ -248,9 +346,9 @@ export default function App() {
     });
   }, [language, speech]);
 
-  const handleStartLesson = (lesson: Lesson) => {
+  const handleStartLesson = (lesson: Lesson, autoPlay = false) => {
     speech.stop();
-    setIsAutoTeaching(false);
+    setLessonFinished(false);
     setActiveLesson(lesson);
     setActiveSubjectId(lesson.subjectId);
     setStepIndex(0);
@@ -259,8 +357,19 @@ export default function App() {
     setInlineAnswer("");
     setActiveTab("classroom");
     setStageMode("3d");
-    setCameraPreset("wide");
+    setCameraPreset("auto");
     setGesture(lesson.steps[0]?.gesture || "wave");
+    stepProgressRef.current = 0;
+    setStepProgress(0);
+    if (autoPlay) {
+      setIsAutoTeaching(true);
+      autoTeachRef.current = true;
+      window.setTimeout(() => {
+        speakStep(lesson, 0, true);
+      }, 120);
+    } else {
+      setIsAutoTeaching(false);
+    }
   };
 
   const handleSelectTableNum = (num: number) => {
@@ -324,7 +433,9 @@ export default function App() {
     setGesture("think");
     setActiveTab("classroom");
     setStageMode("3d");
-    setCameraPreset("wide");
+    setCameraPreset("auto");
+    stepProgressRef.current = 0;
+    setStepProgress(0);
 
     try {
       const resp = await fetch("/api/ask-teacher", {
@@ -352,10 +463,14 @@ export default function App() {
 
       await speech.speak(data.speechText, {
         lang: language,
-        onEnd: () => setGesture("idle"),
+        onEnd: () => {
+          stepProgressRef.current = 1;
+          setStepProgress(1);
+          setGesture("idle");
+        },
       });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Could not reach RoboGuru.";
+      const msg = err instanceof Error ? err.message : "Could not reach your class teacher.";
       showNotice(msg);
       setGesture("idle");
     } finally {
@@ -453,7 +568,7 @@ export default function App() {
         praiseTitle: language === "hi" ? "ऑफलाइन अभ्यास" : "Offline Practice",
         speechText:
           language === "hi"
-            ? "इंटरनेट बंद होने के कारण हाथ से लिखे चित्र की AI जाँच नहीं हो सकी। जब इंटरनेट चालू हो तो 'रोबोगुरु जाँचो' दबाएँ।"
+            ? "इंटरनेट बंद होने के कारण हाथ से लिखे चित्र की AI जाँच नहीं हो सकी। जब इंटरनेट चालू हो तो 'टीचर जाँचो' दबाएँ।"
             : "Handwriting image checking needs internet. Your drawing stays ready—connect online and tap Check My Work!",
         boardCorrection: expected || undefined,
         tip: language === "hi" ? "बोर्ड के गाइड से अपना अक्षर मिलाएँ।" : "Compare your writing with the dotted board guide.",
@@ -634,8 +749,8 @@ export default function App() {
                 <p className="text-xs text-[#64748B] dark:text-slate-400 truncate">
                   {customBoard
                     ? language === "hi"
-                      ? "रोबोगुरु का लाइव उत्तर"
-                      : "RoboGuru Live Answer"
+                      ? "टीचर का लाइव उत्तर"
+                      : "Teacher Live Answer"
                     : `${language === "hi" ? "चरण" : "Step"} ${stepIndex + 1} / ${activeLesson.steps.length} · ${
                         language === "hi" ? currentStep?.titleHi : currentStep?.titleEn
                       }`}
@@ -676,6 +791,9 @@ export default function App() {
                   isSpeaking={speech.isSpeaking}
                   isListening={speech.isListening}
                   isThinking={isAsking || speech.isTranscribing}
+                  isAutoTeaching={isAutoTeaching}
+                  stepKey={currentStepKey}
+                  stepProgressRef={stepProgressRef}
                   language={language}
                   subjectId={activeSubjectId}
                   lessonTitle={lessonTitle}
@@ -687,34 +805,106 @@ export default function App() {
                   onTapRobot={handleTapRobot}
                 />
 
-                {/* Clean Subtitle Caption Strip */}
-                <div className="rounded-xl border border-[#DCE4EE] dark:border-slate-800 bg-white dark:bg-[#111827] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition-colors">
-                  <p className="text-sm sm:text-base text-[#1E293B] dark:text-slate-100 leading-snug">
-                    {speech.isListening
-                      ? language === "hi"
-                        ? "मैं ध्यान से सुन रहा हूँ… अपना सवाल बोलिए।"
-                        : "I am listening closely… speak your question now."
-                      : speech.isTranscribing
+                {/* Video Timeline Scrubber Rail (Clickable Scene Segments) */}
+                {!customBoard && (
+                  <div className="flex items-center gap-3 px-1">
+                    <div className="flex-1 flex items-center gap-1.5" role="group" aria-label={language === "hi" ? "पाठ के दृश्य" : "Lesson scenes"}>
+                      {activeLesson.steps.map((st, idx) => {
+                        const fillPct =
+                          idx < stepIndex
+                            ? 100
+                            : idx === stepIndex
+                              ? Math.round(stepProgress * 100)
+                              : 0;
+                        return (
+                          <button
+                            key={st.id}
+                            type="button"
+                            onClick={() => handleJumpToStep(idx)}
+                            title={`${idx + 1}. ${language === "hi" ? st.titleHi : st.titleEn}`}
+                            aria-label={`${language === "hi" ? "चरण" : "Step"} ${idx + 1}: ${language === "hi" ? st.titleHi : st.titleEn}`}
+                            className="group relative flex-1 h-4 flex items-center cursor-pointer"
+                          >
+                            <span className="w-full h-1.5 group-hover:h-2 transition-all rounded-full bg-[#DCE4EE] dark:bg-slate-800 overflow-hidden">
+                              <span
+                                className="block h-full rounded-full bg-[#1D4ED8] dark:bg-sky-400 transition-[width] duration-150"
+                                style={{ width: `${fillPct}%` }}
+                              />
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <span className="text-[11px] font-mono tabular-nums text-[#64748B] dark:text-slate-400 whitespace-nowrap shrink-0">
+                      {formatClock(elapsedLessonSec)} / {formatClock(totalLessonSec)}
+                    </span>
+                    <span className="hidden sm:inline text-[11px] font-mono tabular-nums text-[#475569] dark:text-slate-300 whitespace-nowrap shrink-0">
+                      {String(stepIndex + 1).padStart(2, "0")} / {String(activeLesson.steps.length).padStart(2, "0")}
+                    </span>
+                  </div>
+                )}
+
+                {/* Clean Subtitle Caption Strip with Equalizer & Next-Lesson Autoplay */}
+                <div className="rounded-xl border border-[#DCE4EE] dark:border-slate-800 bg-white dark:bg-[#111827] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-colors">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="relative shrink-0">
+                      <img
+                        src="/assets/teacher-cutout.png"
+                        alt={language === "hi" ? "क्लास टीचर" : "Class Teacher"}
+                        className="w-10 h-10 rounded-full object-cover object-top bg-[#EFF6FF] dark:bg-slate-800 border border-[#BFDBFE] dark:border-slate-600"
+                      />
+                      {speech.isLoadingVoice && (
+                        <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-white dark:bg-slate-900 border border-[#DCE4EE] dark:border-slate-700 flex items-center justify-center">
+                          <Loader2 className="w-2.5 h-2.5 animate-spin text-[#1D4ED8] dark:text-sky-400" />
+                        </span>
+                      )}
+                    </div>
+                    {speech.isSpeaking && (
+                      <div className="flex items-end gap-[3px] h-4 shrink-0" aria-hidden="true">
+                        <span className="w-[3px] h-full rounded-full bg-[#1D4ED8] dark:bg-sky-400 eq-bar" style={{ animationDelay: "0ms" }} />
+                        <span className="w-[3px] h-full rounded-full bg-[#1D4ED8] dark:bg-sky-400 eq-bar" style={{ animationDelay: "180ms" }} />
+                        <span className="w-[3px] h-full rounded-full bg-[#1D4ED8] dark:bg-sky-400 eq-bar" style={{ animationDelay: "90ms" }} />
+                        <span className="w-[3px] h-full rounded-full bg-[#1D4ED8] dark:bg-sky-400 eq-bar" style={{ animationDelay: "260ms" }} />
+                      </div>
+                    )}
+                    <p className="text-sm sm:text-base text-[#1E293B] dark:text-slate-100 leading-snug">
+                      {speech.isListening
                         ? language === "hi"
-                          ? "आपकी आवाज़ समझ रहा हूँ…"
-                          : "Understanding your voice…"
-                        : speech.isLoadingVoice
+                          ? "मैं ध्यान से सुन रही हूँ… अपना सवाल बोलिए।"
+                          : "I am listening closely… speak your question now."
+                        : speech.isTranscribing
                           ? language === "hi"
-                            ? "रोबोगुरु की आवाज़ तैयार हो रही है…"
-                            : "Preparing RoboGuru's studio voice…"
-                          : speech.activeCaption || currentStepSpeech}
-                  </p>
-                  <span className="text-xs text-[#64748B] dark:text-slate-400 whitespace-nowrap shrink-0">
-                    {speech.voiceEngineLabel === "studio"
-                      ? "Studio Voice"
-                      : speech.voiceEngineLabel === "offline"
-                        ? language === "hi"
-                          ? "ऑफलाइन आवाज़"
-                          : "Offline Voice"
-                        : language === "hi"
-                          ? "कैप्शन मोड"
-                          : "Captions"}
-                  </span>
+                            ? "आपकी आवाज़ समझ रही हूँ…"
+                            : "Understanding your voice…"
+                          : speech.isLoadingVoice
+                            ? language === "hi"
+                              ? "टीचर की आवाज़ तैयार हो रही है…"
+                              : "Preparing teacher's studio voice…"
+                            : speech.activeCaption || currentStepSpeech}
+                    </p>
+                  </div>
+                  {lessonFinished && !customBoard ? (
+                    <button
+                      type="button"
+                      onClick={() => handleStartLesson(nextLesson, true)}
+                      className="h-8 px-3 rounded-lg bg-[#0D9488] text-white hover:bg-[#0F766E] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                    >
+                      <Play className="w-3.5 h-3.5" />
+                      {language === "hi" ? "अगला पाठ चलाएँ" : "Play Next Lesson"}
+                    </button>
+                  ) : (
+                    <span className="text-xs text-[#64748B] dark:text-slate-400 whitespace-nowrap shrink-0">
+                      {speech.voiceEngineLabel === "studio"
+                        ? "Studio Voice"
+                        : speech.voiceEngineLabel === "offline"
+                          ? language === "hi"
+                            ? "ऑफलाइन आवाज़"
+                            : "Offline Voice"
+                          : language === "hi"
+                            ? "कैप्शन मोड"
+                            : "Captions"}
+                    </span>
+                  )}
                 </div>
 
                 {/* Unified Clean Control Bar */}
@@ -740,9 +930,13 @@ export default function App() {
                         ? language === "hi"
                           ? "रोकें"
                           : "Pause"
-                        : language === "hi"
-                          ? "पढ़ाना शुरू करें"
-                          : "Teach Lesson"}
+                        : lessonFinished
+                          ? language === "hi"
+                            ? "फिर चलाएँ"
+                            : "Replay"
+                          : language === "hi"
+                            ? "क्लास चलाएँ"
+                            : "Play Class"}
                     </button>
 
                     <button
@@ -770,6 +964,7 @@ export default function App() {
                     <Camera className="w-3.5 h-3.5 text-[#64748B] dark:text-slate-400 ml-1.5 mr-0.5 hidden sm:block" />
                     {(
                       [
+                        { id: "auto", label: language === "hi" ? "ऑटो" : "Auto" },
                         { id: "wide", label: language === "hi" ? "पूरा" : "Wide" },
                         { id: "teacher", label: language === "hi" ? "टीचर" : "Teacher" },
                         { id: "board", label: language === "hi" ? "बोर्ड" : "Board" },
@@ -800,7 +995,7 @@ export default function App() {
                           voiceName: e.target.value as RobotVoiceName,
                         }))
                       }
-                      aria-label="Robot voice style"
+                      aria-label="Class teacher voice style"
                       className="h-10 rounded-lg border border-[#DCE4EE] dark:border-slate-700 bg-white dark:bg-slate-800 px-2 text-xs font-medium text-[#1E293B] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/25"
                     >
                       <option value="Kore">Kore (Warm Mam)</option>

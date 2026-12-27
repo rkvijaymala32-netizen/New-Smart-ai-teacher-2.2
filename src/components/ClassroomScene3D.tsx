@@ -4,13 +4,16 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { AppLanguage, BoardLine, LessonStep, RobotGesture, SubjectId } from "../types";
 
-export type ClassroomCameraPreset = "wide" | "teacher" | "board";
+export type ClassroomCameraPreset = "auto" | "wide" | "teacher" | "board";
 
 interface ClassroomScene3DProps {
   gesture: RobotGesture;
   isSpeaking: boolean;
   isListening: boolean;
   isThinking: boolean;
+  isAutoTeaching?: boolean;
+  stepKey?: string;
+  stepProgressRef?: React.MutableRefObject<number>;
   language: AppLanguage;
   subjectId: SubjectId;
   lessonTitle: string;
@@ -94,6 +97,26 @@ function wrapCanvasText(
   return curY;
 }
 
+function countBoardRevealItems(opts: {
+  lines: BoardLine[];
+  mathProblem?: string;
+  mathSteps?: string[];
+  mathAnswer?: string;
+  example?: string;
+}): number {
+  const maxLines = opts.mathProblem ? 2 : 6;
+  const lineCount = Math.min(opts.lines.length, maxLines);
+  if (opts.mathProblem) {
+    return (
+      lineCount +
+      1 +
+      Math.min(opts.mathSteps?.length ?? 0, 4) +
+      (opts.mathAnswer ? 1 : 0)
+    );
+  }
+  return lineCount + (opts.example ? 1 : 0);
+}
+
 function drawBlackboardTexture(
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -106,6 +129,8 @@ function drawBlackboardTexture(
     mathSteps?: string[];
     mathAnswer?: string;
     example?: string;
+    revealCount?: number;
+    highlightIndex?: number;
   }
 ) {
   // Rich chalkboard surface
@@ -130,54 +155,89 @@ function drawBlackboardTexture(
   ctx.font = "700 40px 'Outfit', 'Noto Sans Devanagari', sans-serif";
   wrapCanvasText(ctx, opts.title, 44, 114, w - 88, 48, 1);
 
-  ctx.strokeStyle = "rgba(253,224,71,0.35)";
+  ctx.strokeStyle = "rgba(253,224,71,0.38)";
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.moveTo(44, 134);
   ctx.lineTo(w - 44, 134);
   ctx.stroke();
 
+  const revealLimit = opts.revealCount ?? Number.POSITIVE_INFINITY;
+  const hiIdx = opts.highlightIndex ?? -1;
+  let itemIdx = 0;
+
   let curY = 186;
   const maxLines = opts.mathProblem ? 2 : 6;
   for (let i = 0; i < Math.min(opts.lines.length, maxLines); i++) {
+    if (itemIdx >= revealLimit) break;
     const ln = opts.lines[i];
-    ctx.fillStyle = toneHex(ln.tone);
     const fontSize = ln.large ? 38 : 28;
+    const isHighlighted = itemIdx === hiIdx;
+    if (isHighlighted) {
+      ctx.fillStyle = "rgba(253,224,71,0.14)";
+      ctx.fillRect(36, curY - fontSize + 4, w - 72, fontSize + 18);
+      ctx.fillStyle = "#FDE047";
+      ctx.fillRect(36, curY - fontSize + 4, 6, fontSize + 18);
+    }
+    ctx.fillStyle = toneHex(ln.tone);
     ctx.font = `${ln.large ? 700 : 500} ${fontSize}px ${
       ln.large ? "'IBM Plex Mono', 'Noto Sans Devanagari', sans-serif" : "'Plus Jakarta Sans', 'Noto Sans Devanagari', sans-serif"
     }`;
     curY = wrapCanvasText(ctx, ln.text, 48, curY, w - 96, fontSize * 1.38, 2);
     curY += 8;
+    itemIdx += 1;
   }
 
-  if (opts.mathProblem) {
+  if (opts.mathProblem && itemIdx < revealLimit) {
     ctx.fillStyle = "rgba(0,0,0,0.22)";
     ctx.fillRect(42, curY - 12, w - 84, h - curY - 30);
     ctx.strokeStyle = "rgba(255,255,255,0.16)";
     ctx.lineWidth = 2;
     ctx.strokeRect(42, curY - 12, w - 84, h - curY - 30);
 
+    if (itemIdx === hiIdx) {
+      ctx.fillStyle = "rgba(253,224,71,0.16)";
+      ctx.fillRect(52, curY - 2, w - 104, 52);
+    }
     ctx.fillStyle = "#FDE047";
     ctx.font = "700 42px 'IBM Plex Mono', monospace";
     ctx.fillText(opts.mathProblem, 64, curY + 38);
+    itemIdx += 1;
 
     let sy = curY + 84;
-    ctx.fillStyle = "#F8FAFC";
     ctx.font = "500 25px 'Plus Jakarta Sans', 'Noto Sans Devanagari', sans-serif";
-    (opts.mathSteps ?? []).slice(0, 4).forEach((s, idx) => {
-      sy = wrapCanvasText(ctx, `${idx + 1}. ${s}`, 64, sy, w - 128, 34, 1);
+    const mSteps = (opts.mathSteps ?? []).slice(0, 4);
+    for (let idx = 0; idx < mSteps.length; idx++) {
+      if (itemIdx >= revealLimit) break;
+      if (itemIdx === hiIdx) {
+        ctx.fillStyle = "rgba(125,211,252,0.18)";
+        ctx.fillRect(52, sy - 26, w - 104, 38);
+      }
+      ctx.fillStyle = "#F8FAFC";
+      sy = wrapCanvasText(ctx, `${idx + 1}. ${mSteps[idx]}`, 64, sy, w - 128, 34, 1);
       sy += 6;
-    });
+      itemIdx += 1;
+    }
 
-    if (opts.mathAnswer) {
+    if (opts.mathAnswer && itemIdx < revealLimit) {
+      const ay = Math.min(h - 52, sy + 20);
+      if (itemIdx === hiIdx) {
+        ctx.fillStyle = "rgba(134,239,172,0.18)";
+        ctx.fillRect(52, ay - 30, w - 104, 42);
+      }
       ctx.fillStyle = "#86EFAC";
       ctx.font = "700 32px 'IBM Plex Mono', 'Noto Sans Devanagari', sans-serif";
-      ctx.fillText(`Answer = ${opts.mathAnswer}`, 64, Math.min(h - 52, sy + 20));
+      ctx.fillText(`Answer = ${opts.mathAnswer}`, 64, ay);
     }
-  } else if (opts.example) {
+  } else if (opts.example && itemIdx < revealLimit) {
+    const ey = Math.min(h - 62, curY + 14);
+    if (itemIdx === hiIdx) {
+      ctx.fillStyle = "rgba(134,239,172,0.16)";
+      ctx.fillRect(36, ey - 28, w - 72, 46);
+    }
     ctx.fillStyle = "#86EFAC";
     ctx.font = "600 26px 'Plus Jakarta Sans', 'Noto Sans Devanagari', sans-serif";
-    wrapCanvasText(ctx, opts.example, 48, Math.min(h - 62, curY + 14), w - 96, 36, 2);
+    wrapCanvasText(ctx, opts.example, 48, ey, w - 96, 36, 2);
   }
 }
 
@@ -256,6 +316,9 @@ export const ClassroomScene3D: React.FC<ClassroomScene3DProps> = ({
   isSpeaking,
   isListening,
   isThinking,
+  isAutoTeaching = false,
+  stepKey = "",
+  stepProgressRef,
   language,
   subjectId,
   lessonTitle,
@@ -269,13 +332,19 @@ export const ClassroomScene3D: React.FC<ClassroomScene3DProps> = ({
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [contextLost, setContextLost] = useState(false);
 
+  const fallbackProgressRef = useRef(0);
+  const activeProgressRef = stepProgressRef ?? fallbackProgressRef;
+
   const stateRef = useRef({
     gesture,
     isSpeaking,
     isListening,
     isThinking,
+    isAutoTeaching,
+    stepKey,
     subjectId,
     diagramId: step?.diagramId,
+    hasMathOrDiagram: Boolean(step?.mathBreakdown || step?.diagramId),
     cameraPreset,
     theme,
   });
@@ -284,8 +353,11 @@ export const ClassroomScene3D: React.FC<ClassroomScene3DProps> = ({
     isSpeaking,
     isListening,
     isThinking,
+    isAutoTeaching,
+    stepKey,
     subjectId,
     diagramId: step?.diagramId,
+    hasMathOrDiagram: Boolean(step?.mathBreakdown || step?.diagramId),
     cameraPreset,
     theme,
   };
@@ -293,8 +365,13 @@ export const ClassroomScene3D: React.FC<ClassroomScene3DProps> = ({
   const onTapRobotRef = useRef(onTapRobot);
   onTapRobotRef.current = onTapRobot;
 
-  // Board canvas ref so updating lesson text redraws the 3D blackboard immediately!
-  const boardDrawRef = useRef<(() => void) | null>(null);
+  // Board canvas ref so updating lesson text or reveal count redraws the 3D blackboard immediately!
+  const boardDrawRef = useRef<((revealCount?: number, highlightIndex?: number) => void) | null>(null);
+  const lastBoardRevealRef = useRef<{ key: string; reveal: number; hi: number }>({
+    key: "",
+    reveal: -1,
+    hi: -2,
+  });
   const boardDataRef = useRef({
     language,
     lessonTitle,
@@ -304,8 +381,9 @@ export const ClassroomScene3D: React.FC<ClassroomScene3DProps> = ({
   boardDataRef.current = { language, lessonTitle, step, customBoard };
 
   useEffect(() => {
+    lastBoardRevealRef.current = { key: "", reveal: -1, hi: -2 };
     boardDrawRef.current?.();
-  }, [language, lessonTitle, step, customBoard]);
+  }, [language, lessonTitle, step, customBoard, stepKey]);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -461,14 +539,16 @@ export const ClassroomScene3D: React.FC<ClassroomScene3DProps> = ({
     boardTex.colorSpace = THREE.SRGBColorSpace;
     boardTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
 
-    const redrawBoard = () => {
+    const redrawBoard = (revealCount?: number, highlightIndex?: number) => {
       const { language: l, lessonTitle: lt, step: s, customBoard: cb } = boardDataRef.current;
       if (cb) {
         drawBlackboardTexture(boardCtx, boardCanvas.width, boardCanvas.height, {
           title: cb.title,
-          subtitle: l === "hi" ? "रोबोगुरु का उत्तर बोर्ड" : "RoboGuru Answer Board",
+          subtitle: l === "hi" ? "टीचर का उत्तर बोर्ड" : "Teacher Answer Board",
           lines: cb.lines,
           example: cb.example,
+          revealCount,
+          highlightIndex,
         });
       } else if (s) {
         drawBlackboardTexture(boardCtx, boardCanvas.width, boardCanvas.height, {
@@ -478,12 +558,16 @@ export const ClassroomScene3D: React.FC<ClassroomScene3DProps> = ({
           mathProblem: s.mathBreakdown?.problem,
           mathSteps: s.mathBreakdown?.steps,
           mathAnswer: s.mathBreakdown?.answer,
+          revealCount,
+          highlightIndex,
         });
       } else {
         drawBlackboardTexture(boardCtx, boardCanvas.width, boardCanvas.height, {
           title: lt,
           subtitle: "Smart Kids AI School",
           lines: [{ text: l === "hi" ? "नमस्ते! आज क्या सीखें?" : "Hello! Ready to learn?", tone: "yellow", large: true }],
+          revealCount,
+          highlightIndex,
         });
       }
       boardTex.needsUpdate = true;
@@ -882,20 +966,29 @@ export const ClassroomScene3D: React.FC<ClassroomScene3DProps> = ({
 
     const teacherMesh = new THREE.Mesh(teacherGeo, teacherMat);
     teacherMesh.position.y = 0.028;
+    teacherMesh.visible = false;
     teacherPivot.add(teacherMesh);
 
     const texLoader = new THREE.TextureLoader();
-    const teacherTex = texLoader.load("/assets/teacher-cutout.png", (loaded) => {
-      if (loaded.image && loaded.image.width && loaded.image.height) {
-        const aspect = loaded.image.width / loaded.image.height;
-        const nextScaleX = aspect / teacherDefaultAspect;
-        teacherMesh.scale.x = nextScaleX;
+    const teacherTex = texLoader.load(
+      "/assets/teacher-cutout.png",
+      (loaded) => {
+        if (loaded.image && loaded.image.width && loaded.image.height) {
+          const aspect = loaded.image.width / loaded.image.height;
+          teacherMesh.scale.x = aspect / teacherDefaultAspect;
+        }
+        loaded.colorSpace = THREE.SRGBColorSpace;
+        loaded.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        teacherMat.map = loaded;
+        teacherMat.needsUpdate = true;
+        teacherMesh.visible = true;
+      },
+      undefined,
+      (err) => {
+        console.error("Failed to load teacher photo cutout:", err);
       }
-      loaded.colorSpace = THREE.SRGBColorSpace;
-      loaded.anisotropy = renderer.capabilities.getMaxAnisotropy();
-      teacherMat.map = loaded;
-      teacherMat.needsUpdate = true;
-    });
+    );
+    teacherMat.map = teacherTex;
 
     // Clicking the teacher plays her warm greeting!
     const raycaster = new THREE.Raycaster();
@@ -914,8 +1007,9 @@ export const ClassroomScene3D: React.FC<ClassroomScene3DProps> = ({
     };
     renderer.domElement.addEventListener("pointerdown", onPointerDown);
 
-    // Reset manual orbit flag whenever cameraPreset prop changes
+    // Reset manual orbit flag whenever cameraPreset or scene step changes
     let lastPreset = stateRef.current.cameraPreset;
+    let lastStepKey = stateRef.current.stepKey;
 
     if (!_isSoftwareGl) {
       renderer.compile(scene, camera);
@@ -964,11 +1058,17 @@ export const ClassroomScene3D: React.FC<ClassroomScene3DProps> = ({
         isSpeaking: speaking,
         isListening: listening,
         isThinking: thinking,
+        isAutoTeaching: autoPlay,
+        stepKey: curStepKey,
         diagramId,
+        hasMathOrDiagram,
         subjectId: curSubject,
         cameraPreset: preset,
         theme: curTheme,
       } = stateRef.current;
+
+      const prog = Math.min(1, Math.max(0, activeProgressRef.current));
+      const isVideoPlaying = autoPlay || speaking;
 
       // Sync 3D Classroom mood cleanly between White (Light) and Black (Dark) modes!
       const isDark = curTheme === "dark";
@@ -989,15 +1089,78 @@ export const ClassroomScene3D: React.FC<ClassroomScene3DProps> = ({
       const brightness = isDark ? 0.92 : 1.0;
       teacherMat.color.setRGB(brightness, brightness, brightness);
 
-      if (preset !== lastPreset) {
-        manualOrbitActive = false;
+      if (preset !== lastPreset || curStepKey !== lastStepKey) {
+        if (preset !== lastPreset || preset === "auto") {
+          manualOrbitActive = false;
+        }
         lastPreset = preset;
+        lastStepKey = curStepKey;
       }
 
-      // Smooth aspect-aware camera transitions (fits full teacher + board on phones AND desktop!)
+      // Line-by-line chalk reveal on the 3D blackboard while class plays like a video
+      const bd = boardDataRef.current;
+      const totalItems = countBoardRevealItems({
+        lines: bd.customBoard ? bd.customBoard.lines : bd.step?.boardLines ?? [],
+        mathProblem: bd.customBoard ? undefined : bd.step?.mathBreakdown?.problem,
+        mathSteps: bd.customBoard ? undefined : bd.step?.mathBreakdown?.steps,
+        mathAnswer: bd.customBoard ? undefined : bd.step?.mathBreakdown?.answer,
+        example: bd.customBoard?.example,
+      });
+
+      let targetReveal = Number.POSITIVE_INFINITY;
+      let targetHi = -1;
+      if (isVideoPlaying && totalItems > 0 && prog < 0.96) {
+        const revealFrac = Math.min(1, Math.max(0.08, prog / 0.86));
+        targetReveal = Math.max(1, Math.min(totalItems, Math.ceil(revealFrac * totalItems)));
+        targetHi = targetReveal - 1;
+      }
+
+      const lastR = lastBoardRevealRef.current;
+      if (
+        lastR.key !== curStepKey ||
+        lastR.reveal !== targetReveal ||
+        lastR.hi !== targetHi
+      ) {
+        lastBoardRevealRef.current = { key: curStepKey, reveal: targetReveal, hi: targetHi };
+        redrawBoard(targetReveal, targetHi);
+      }
+
+      // Smooth aspect-aware camera director (fits full teacher + board on phones AND desktop!)
       const narrowScale = camera.aspect < 1.1 ? Math.min(1.65, 1.25 / Math.max(0.68, camera.aspect)) : 1.0;
+      let autoBoardShotActive = false;
       if (!manualOrbitActive) {
-        if (preset === "teacher") {
+        let camLerpSpeed = 3.8;
+        if (preset === "auto") {
+          if (isVideoPlaying) {
+            if (prog < 0.18) {
+              // Shot 1: Warm teacher intro medium close-up
+              _camGoalPos.set(-1.02 + prog * 0.6, 1.62, 4.75 * narrowScale);
+              _camGoalTarget.set(-1.12, 1.48, 0.25);
+              camLerpSpeed = 2.6;
+            } else if (prog < 0.78) {
+              // Shot 2: Smooth focus on blackboard chalk writing (closer for math/diagrams!)
+              autoBoardShotActive = true;
+              if (hasMathOrDiagram) {
+                _camGoalPos.set(1.18, 2.34, 4.38 * narrowScale);
+                _camGoalTarget.set(1.22, 2.32, -1.95);
+              } else {
+                _camGoalPos.set(0.32, 2.08, 5.75 * narrowScale);
+                _camGoalTarget.set(0.55, 1.98, -1.25);
+              }
+              camLerpSpeed = 1.9;
+            } else {
+              // Shot 3: Wide classroom pull-back showing teacher + full board + 3D model
+              _camGoalPos.set(0.28, 2.02, 7.95 * narrowScale);
+              _camGoalTarget.set(0.2, 1.56, -0.5);
+              camLerpSpeed = 1.85;
+            }
+          } else {
+            // Subtle living breathing pan when idle in Auto video mode
+            _camGoalPos.set(0.28 + Math.sin(elapsed * 0.24) * 0.14, 2.02 + Math.sin(elapsed * 0.18) * 0.04, 7.95 * narrowScale);
+            _camGoalTarget.set(0.2, 1.56, -0.5);
+            camLerpSpeed = 2.2;
+          }
+        } else if (preset === "teacher") {
           _camGoalPos.set(-1.12, 1.56, 4.45 * narrowScale);
           _camGoalTarget.set(-1.35, 1.38, 0.38);
         } else if (preset === "board") {
@@ -1007,8 +1170,8 @@ export const ClassroomScene3D: React.FC<ClassroomScene3DProps> = ({
           _camGoalPos.set(0.28, 2.02, 7.95 * narrowScale);
           _camGoalTarget.set(0.2, 1.56, -0.5);
         }
-        camera.position.lerp(_camGoalPos, 1 - Math.exp(-3.8 * dt));
-        controls.target.lerp(_camGoalTarget, 1 - Math.exp(-4.2 * dt));
+        camera.position.lerp(_camGoalPos, 1 - Math.exp(-camLerpSpeed * dt));
+        controls.target.lerp(_camGoalTarget, 1 - Math.exp(-camLerpSpeed * 1.1 * dt));
       }
       controls.update();
 
@@ -1053,7 +1216,7 @@ export const ClassroomScene3D: React.FC<ClassroomScene3DProps> = ({
       teacherPivot.scale.set(1, breath + speakBounce * 0.4, 1);
 
       let tLean = Math.sin(elapsed * 0.9) * 0.012;
-      let tTurn = 0.14;
+      let tTurn = autoBoardShotActive ? 0.26 : 0.14;
       if (curGesture === "point_board" || curGesture === "writing") {
         tLean = -0.045 + Math.sin(elapsed * 2.5) * 0.008;
         tTurn = 0.28;
