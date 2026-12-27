@@ -1,0 +1,6 @@
+{
+  "name": "Smart Kids AI School",
+  "description": "An interactive 3D AI Robot Teacher digital classroom with step-by-step blackboard lessons, voice explanations, finger drawing practice, and offline lesson support.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

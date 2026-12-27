@@ -1,0 +1,802 @@
+import type { Lesson, SubjectInfo } from "../types";
+
+export const SUBJECTS: SubjectInfo[] = [
+  {
+    id: "english_alpha",
+    titleHi: "English Alphabet & Speaking",
+    titleEn: "Alphabet & Speaking",
+    subtitleHi: "A–Z अक्षर, ध्वनि और बोलचाल",
+    subtitleEn: "A–Z phonics, words & speaking",
+    accentHex: "#2563EB",
+  },
+  {
+    id: "english_grammar",
+    titleHi: "English Grammar",
+    titleEn: "Grammar & Vocabulary",
+    subtitleHi: "Noun, Verb, Articles व नियम",
+    subtitleEn: "Rules, tenses & vocabulary",
+    accentHex: "#0D9488",
+  },
+  {
+    id: "english_reading",
+    titleHi: "Reading & Writing",
+    titleEn: "Reading & Writing",
+    subtitleHi: "सरल वाक्य, कहानी और लेखन",
+    subtitleEn: "Short stories & writing",
+    accentHex: "#4F46E5",
+  },
+  {
+    id: "mathematics",
+    titleHi: "Mathematics (गणित)",
+    titleEn: "Mathematics",
+    subtitleHi: "जोड़, घटाना, गुणा और भाग",
+    subtitleEn: "Add, subtract, multiply & divide",
+    accentHex: "#D97706",
+  },
+  {
+    id: "tables",
+    titleHi: "पहाड़े (Tables 2–20)",
+    titleEn: "Multiplication Tables",
+    subtitleHi: "2 से 20 तक बोलकर याद करें",
+    subtitleEn: "Chant & learn tables 2 to 20",
+    accentHex: "#B45309",
+  },
+  {
+    id: "hindi_lang",
+    titleHi: "हिंदी और भाषाएँ",
+    titleEn: "Hindi & Languages",
+    subtitleHi: "स्वर, व्यंजन, मात्राएँ व मराठी-संस्कृत",
+    subtitleEn: "Vowels, consonants & Indian words",
+    accentHex: "#DC2626",
+  },
+  {
+    id: "science",
+    titleHi: "Science (विज्ञान)",
+    titleEn: "Science Diagrams",
+    subtitleHi: "जल चक्र, पौधे, सौर मंडल चित्र सहित",
+    subtitleEn: "Visual diagrams & experiments",
+    accentHex: "#059669",
+  },
+  {
+    id: "gk",
+    titleHi: "सामान्य ज्ञान (GK)",
+    titleEn: "General Knowledge",
+    subtitleHi: "भारत, महाद्वीप, दिशाएँ व विज्ञान तथ्य",
+    subtitleEn: "India, Earth, seasons & facts",
+    accentHex: "#0284C7",
+  },
+  {
+    id: "drawing_writing",
+    titleHi: "Drawing & Practice",
+    titleEn: "Drawing & Handwriting",
+    subtitleHi: "उंगली से लिखें और चित्र बनाएँ",
+    subtitleEn: "Guided finger tracing & drawing",
+    accentHex: "#9333EA",
+  },
+];
+
+export function buildTableLesson(num: number): Lesson {
+  const safeNum = Math.min(20, Math.max(2, Math.round(num)));
+  const rows1 = [1, 2, 3, 4, 5].map((i) => ({
+    text: `${safeNum} × ${i} = ${safeNum * i}`,
+    tone: (i % 2 === 1 ? "white" : "yellow") as "white" | "yellow",
+    large: true,
+  }));
+  const rows2 = [6, 7, 8, 9, 10].map((i) => ({
+    text: `${safeNum} × ${i} = ${safeNum * i}`,
+    tone: (i % 2 === 1 ? "white" : "blue") as "white" | "blue",
+    large: true,
+  }));
+
+  const speech1Hi = [1, 2, 3, 4, 5]
+    .map((i) => `${safeNum} ${i === 1 ? "एकम" : i === 2 ? "दूनी" : i === 3 ? "तिया" : i === 4 ? "चौके" : "पंजे"} ${safeNum * i}`)
+    .join(", ");
+  const speech2Hi = [6, 7, 8, 9, 10]
+    .map((i) => `${safeNum} ${i === 6 ? "छक्के" : i === 7 ? "सत्ते" : i === 8 ? "अट्ठे" : i === 9 ? "निम्मे" : "दहमे"} ${safeNum * i}`)
+    .join(", ");
+
+  const speech1En = [1, 2, 3, 4, 5]
+    .map((i) => `${safeNum} times ${i} is ${safeNum * i}`)
+    .join(". ");
+  const speech2En = [6, 7, 8, 9, 10]
+    .map((i) => `${safeNum} times ${i} is ${safeNum * i}`)
+    .join(". ");
+
+  return {
+    id: `table-${safeNum}`,
+    subjectId: "tables",
+    titleHi: `${safeNum} का पहाड़ा`,
+    titleEn: `Table of ${safeNum}`,
+    summaryHi: `${safeNum} का पूरा पहाड़ा रोबोगुरु के साथ बोलकर याद करें।`,
+    summaryEn: `Listen, read, and memorize the complete multiplication table of ${safeNum}.`,
+    levelHi: "सभी कक्षाएँ",
+    levelEn: "All Grades",
+    bundledOffline: true,
+    steps: [
+      {
+        id: `t-${safeNum}-1`,
+        titleHi: `${safeNum} का पहाड़ा (भाग 1)`,
+        titleEn: `Table of ${safeNum} (Part 1)`,
+        boardLines: rows1,
+        speechHi: `चलो बच्चों, ${safeNum} का पहाड़ा साथ बोलो! ${speech1Hi}। शाबाश!`,
+        speechEn: `Let's chant the table of ${safeNum} together! ${speech1En}. Great job!`,
+        gesture: "point_board",
+      },
+      {
+        id: `t-${safeNum}-2`,
+        titleHi: `${safeNum} का पहाड़ा (भाग 2)`,
+        titleEn: `Table of ${safeNum} (Part 2)`,
+        boardLines: rows2,
+        speechHi: `अब आगे पढ़ो: ${speech2Hi}। बहुत बढ़िया!`,
+        speechEn: `Now continue with me: ${speech2En}. Wonderful!`,
+        gesture: "explain",
+      },
+      {
+        id: `t-${safeNum}-3`,
+        titleHi: `अभ्यास सवाल`,
+        titleEn: `Quick Check`,
+        boardLines: [
+          { text: `${safeNum} × 7 = ?`, tone: "yellow", large: true },
+          { text: `हिंट: ${safeNum} × 6 = ${safeNum * 6}, इसमें ${safeNum} जोड़ो!`, tone: "blue" },
+        ],
+        speechHi: `चलो छोटा अभ्यास करें। बताओ ${safeNum} सत्ते कितना होता है? बोर्ड पर या नीचे बॉक्स में अपना उत्तर लिखो!`,
+        speechEn: `Let's practice one question! What is ${safeNum} times 7? Write your answer on the board or below.`,
+        gesture: "think",
+        practicePromptHi: `${safeNum} × 7 का उत्तर लिखें`,
+        practicePromptEn: `Write the answer for ${safeNum} × 7`,
+        expectedAnswer: String(safeNum * 7),
+      },
+    ],
+  };
+}
+
+export const CURRICULUM_LESSONS: Lesson[] = [
+  // 1. ENGLISH ALPHABET & SPEAKING
+  {
+    id: "eng-alpha-1",
+    subjectId: "english_alpha",
+    titleHi: "A से E तक अक्षर और बोलचाल",
+    titleEn: "Letters A to E & Speaking",
+    summaryHi: "ध्वनि, शब्द और रोज़ाना बोलने वाले छोटे अंग्रेजी वाक्य।",
+    summaryEn: "Phonics sounds, example words, and polite speaking phrases.",
+    levelHi: "कक्षा 1–2",
+    levelEn: "Beginner",
+    bundledOffline: true,
+    steps: [
+      {
+        id: "ea-1",
+        titleHi: "A — Apple, B — Ball",
+        titleEn: "Letter A & Letter B",
+        boardLines: [
+          { text: "A  a  →  Apple (सेब)", tone: "yellow", large: true },
+          { text: "B  b  →  Ball (गेंद)", tone: "blue", large: true },
+          { text: "Sentence: This is a red apple.", tone: "white" },
+          { text: "बोलकर कहो: I like to play ball.", tone: "green" },
+        ],
+        diagramId: "trace_A",
+        traceLabel: "A",
+        speechHi: "नमस्ते बच्चों! मैं हूँ रोबोगुरु। आज हम A और B सीखेंगे। A से Apple, यानी सेब। मेरे साथ बोलो — This is a red apple. और B से Ball, यानी गेंद!",
+        speechEn: "Hello kids! I am RoboGuru. Today we learn A and B. A is for Apple. Repeat after me: This is a red apple. And B is for Ball!",
+        gesture: "wave",
+        practicePromptHi: "उंगली से बोर्ड पर बड़ा A लिखें",
+        practicePromptEn: "Trace capital letter A on the board",
+        expectedAnswer: "A",
+      },
+      {
+        id: "ea-2",
+        titleHi: "C — Cat, D — Dog, E — Elephant",
+        titleEn: "Letters C, D & E",
+        boardLines: [
+          { text: "C  c  →  Cat (बिल्ली)", tone: "pink", large: true },
+          { text: "D  d  →  Dog (कुत्ता)", tone: "yellow", large: true },
+          { text: "E  e  →  Elephant (हाथी)", tone: "green", large: true },
+          { text: "Speak: The elephant is very big.", tone: "white" },
+        ],
+        speechHi: "अब अगले तीन अक्षर देखो। C for Cat, बिल्ली। D for Dog, कुत्ता। E for Elephant, हाथी। चलो साफ आवाज़ में बोलो — The elephant is very big!",
+        speechEn: "Now look at the next three letters. C for Cat, D for Dog, and E for Elephant. Say clearly: The elephant is very big!",
+        gesture: "point_board",
+      },
+      {
+        id: "ea-3",
+        titleHi: "रोज़ाना बोलने वाले शिष्टाचार वाक्य",
+        titleEn: "Daily English Speaking",
+        boardLines: [
+          { text: "Good morning!  (सुप्रभात!)", tone: "yellow", large: true },
+          { text: "Thank you very much.  (धन्यवाद)", tone: "blue" },
+          { text: "May I come in?  (क्या मैं अंदर आ सकता हूँ?)", tone: "white" },
+          { text: "Please help me.  (कृपया मेरी मदद करें)", tone: "green" },
+        ],
+        speechHi: "अच्छी इंग्लिश बोलने के लिए ये चार वाक्य रोज़ इस्तेमाल करो: Good morning, Thank you very much, May I come in, और Please help me. शाबाश!",
+        speechEn: "Use these four polite sentences every day: Good morning, Thank you very much, May I come in, and Please help me. Well done!",
+        gesture: "celebrate",
+      },
+    ],
+  },
+  {
+    id: "eng-alpha-vowels",
+    subjectId: "english_alpha",
+    titleHi: "Vowels & Consonants",
+    titleEn: "Vowels & Consonants",
+    summaryHi: "5 स्वर (A, E, I, O, U) और 21 व्यंजन की पहचान।",
+    summaryEn: "Master the 5 English vowels and 21 consonants with examples.",
+    levelHi: "कक्षा 1–3",
+    levelEn: "Beginner",
+    bundledOffline: true,
+    steps: [
+      {
+        id: "ev-1",
+        titleHi: "5 Vowels (स्वर)",
+        titleEn: "The 5 Vowels",
+        boardLines: [
+          { text: "A   E   I   O   U", tone: "yellow", large: true },
+          { text: "कुल Alphabet = 26 अक्षर", tone: "white" },
+          { text: "Vowels = 5   |   Consonants = 21", tone: "blue" },
+          { text: "नियम: Vowel ध्वनि से पहले 'an' लगता है।", tone: "green" },
+        ],
+        speechHi: "English में कुल 26 अक्षर होते हैं। इनमें से 5 खास अक्षर A, E, I, O, और U को Vowels कहते हैं। बाकी 21 अक्षर Consonants होते हैं।",
+        speechEn: "There are 26 letters in the English alphabet. Five special letters—A, E, I, O, and U—are called vowels. The other 21 are consonants.",
+        gesture: "explain",
+      },
+      {
+        id: "ev-2",
+        titleHi: "A और An का अभ्यास",
+        titleEn: "Using 'a' and 'an'",
+        boardLines: [
+          { text: "an apple     an egg     an ice-cream", tone: "yellow" },
+          { text: "an orange    an umbrella", tone: "yellow" },
+          { text: "a book       a mango     a pencil", tone: "blue" },
+          { text: "अभ्यास: ____ elephant (a या an?)", tone: "pink", large: true },
+        ],
+        speechHi: "जब शब्द की पहली आवाज़ Vowel हो, जैसे Apple, Egg, या Umbrella, तब हम 'an' लगाते हैं। अब बताओ Elephant से पहले 'a' आएगा या 'an'?",
+        speechEn: "When a word starts with a vowel sound, like apple, egg, or umbrella, we use 'an'. Now tell me: should we write 'a' or 'an' before elephant?",
+        gesture: "think",
+        practicePromptHi: "खाली जगह भरें: ___ elephant",
+        practicePromptEn: "Fill in the blank: ___ elephant",
+        expectedAnswer: "an",
+      },
+    ],
+  },
+
+  // 2. ENGLISH GRAMMAR & VOCABULARY
+  {
+    id: "eng-gram-noun",
+    subjectId: "english_grammar",
+    titleHi: "Noun और Verb के नियम",
+    titleEn: "Nouns & Action Verbs",
+    summaryHi: "संज्ञा (Noun) और क्रिया (Verb) को बोर्ड उदाहरण से समझें।",
+    summaryEn: "Learn naming words (nouns) and action words (verbs) clearly.",
+    levelHi: "कक्षा 2–5",
+    levelEn: "Primary",
+    bundledOffline: true,
+    steps: [
+      {
+        id: "eg-1",
+        titleHi: "Noun (संज्ञा) क्या है?",
+        titleEn: "What is a Noun?",
+        boardLines: [
+          { text: "Noun = Name of Person, Place, Animal, or Thing", tone: "yellow", large: true },
+          { text: "Person:  Rohan, Teacher, Doctor", tone: "white" },
+          { text: "Place:   School, Delhi, Park", tone: "blue" },
+          { text: "Animal:  Tiger, Cow   |   Thing: Pen, Table", tone: "green" },
+        ],
+        speechHi: "Noun का मतलब किसी व्यक्ति, जगह, जानवर या चीज़ का नाम। जैसे Rohan, School, Cow, और Pen ये सभी Nouns हैं!",
+        speechEn: "A noun is the name of a person, place, animal, or thing. For example: Rohan, school, cow, and pen are all nouns!",
+        gesture: "point_board",
+      },
+      {
+        id: "eg-2",
+        titleHi: "Verb (क्रिया) क्या है?",
+        titleEn: "What is a Verb?",
+        boardLines: [
+          { text: "Verb = Action Word (काम बताने वाला शब्द)", tone: "yellow", large: true },
+          { text: "Riya reads a book.   →  reads (पढ़ना)", tone: "white" },
+          { text: "Birds fly in the sky. →  fly (उड़ना)", tone: "blue" },
+          { text: "We write neatly.      →  write (लिखना)", tone: "pink" },
+        ],
+        speechHi: "Verb वह शब्द है जो हमें किसी काम या Action के बारे में बताए। जैसे read, fly, write, और run। वाक्य में देखो: Birds fly in the sky — यहाँ fly एक Verb है।",
+        speechEn: "A verb is an action word that tells us what someone does. Examples are read, fly, write, and run. In 'Birds fly in the sky', fly is the verb.",
+        gesture: "writing",
+        practicePromptHi: "'Aman jumps high.' में Verb कौन सा शब्द है?",
+        practicePromptEn: "Which word is the verb in 'Aman jumps high.'?",
+        expectedAnswer: "jumps",
+      },
+    ],
+  },
+  {
+    id: "eng-gram-opposites",
+    subjectId: "english_grammar",
+    titleHi: "Vocabulary: Opposite Words",
+    titleEn: "Important Opposite Words",
+    summaryHi: "रोज़ काम आने वाले विलोम शब्द और उनके अर्थ।",
+    summaryEn: "Build strong English vocabulary with common antonyms.",
+    levelHi: "कक्षा 1–4",
+    levelEn: "Primary",
+    bundledOffline: false,
+    steps: [
+      {
+        id: "eo-1",
+        titleHi: "विलोम शब्द (Set 1)",
+        titleEn: "Opposites — Set 1",
+        boardLines: [
+          { text: "Big (बड़ा)    ×   Small (छोटा)", tone: "yellow", large: true },
+          { text: "Hot (गरम)    ×   Cold (ठंडा)", tone: "blue", large: true },
+          { text: "Happy (खुश) ×   Sad (उदास)", tone: "pink", large: true },
+          { text: "Fast (तेज़)   ×   Slow (धीमा)", tone: "green", large: true },
+        ],
+        speechHi: "आओ विलोम शब्द या Opposite Words सीखते हैं। Big का उल्टा Small। Hot का उल्टा Cold। Happy का उल्टा Sad। और Fast का उल्टा Slow।",
+        speechEn: "Let's learn opposite words! The opposite of big is small. Hot and cold. Happy and sad. Fast and slow.",
+        gesture: "explain",
+        practicePromptHi: "Day का Opposite शब्द लिखें",
+        practicePromptEn: "Write the opposite of Day",
+        expectedAnswer: "night",
+      },
+    ],
+  },
+
+  // 3. ENGLISH READING & WRITING
+  {
+    id: "eng-read-story",
+    subjectId: "english_reading",
+    titleHi: "Reading Practice: The Little Bird",
+    titleEn: "Short Story Reading",
+    summaryHi: "धीरे-धीरे पढ़ना, उच्चारण और वाक्य बनाना सीखें।",
+    summaryEn: "Read a clear short story aloud with vocabulary meanings.",
+    levelHi: "कक्षा 1–3",
+    levelEn: "Primary",
+    bundledOffline: true,
+    steps: [
+      {
+        id: "er-1",
+        titleHi: "कहानी पढ़ें (Read Aloud)",
+        titleEn: "Read the Story",
+        boardLines: [
+          { text: "The Little Blue Bird", tone: "yellow", large: true },
+          { text: "A little blue bird sat on a green tree.", tone: "white" },
+          { text: "Every morning it sang a sweet song.", tone: "blue" },
+          { text: "All the children smiled and listened.", tone: "green" },
+        ],
+        speechHi: "मेरे साथ धीरे-धीरे पढ़ो: A little blue bird sat on a green tree. Every morning it sang a sweet song. All the children smiled and listened. बहुत अच्छा उच्चारण!",
+        speechEn: "Read slowly with me: A little blue bird sat on a green tree. Every morning it sang a sweet song. All the children smiled and listened. Great reading!",
+        gesture: "point_board",
+      },
+      {
+        id: "er-2",
+        titleHi: "नए शब्द और अर्थ",
+        titleEn: "Word Meanings & Writing",
+        boardLines: [
+          { text: "Little  =  छोटा", tone: "yellow" },
+          { text: "Sweet   =  मीठा / मधुर", tone: "pink" },
+          { text: "Morning =  सुबह", tone: "blue" },
+          { text: "लिखें: What colour was the bird?", tone: "white", large: true },
+        ],
+        speechHi: "अब कहानी के आधार पर बताओ: चिड़िया का रंग क्या था? What colour was the bird? अपना उत्तर नीचे लिखो या बोर्ड पर लिखो।",
+        speechEn: "Now answer from the story: What colour was the bird? Write your answer below or on the blackboard.",
+        gesture: "think",
+        practicePromptHi: "उत्तर लिखें: What colour was the bird?",
+        practicePromptEn: "Answer: What colour was the bird?",
+        expectedAnswer: "blue",
+      },
+    ],
+  },
+
+  // 4. MATHEMATICS (Step-by-step solving!)
+  {
+    id: "math-add-carry",
+    subjectId: "mathematics",
+    titleHi: "जोड़ना (Addition with Carry)",
+    titleEn: "Addition Step-by-Step",
+    summaryHi: "हासिल वाले जोड़ को एक-एक स्टेप में बोर्ड पर हल करना सीखें।",
+    summaryEn: "Solve two-digit addition with carrying one step at a time.",
+    levelHi: "कक्षा 1–3",
+    levelEn: "Primary",
+    bundledOffline: true,
+    steps: [
+      {
+        id: "ma-1",
+        titleHi: "Step-by-Step: 47 + 28",
+        titleEn: "Solve 47 + 28",
+        boardLines: [
+          { text: "हासिल वाला जोड़ (Carry Addition)", tone: "yellow" },
+        ],
+        mathBreakdown: {
+          problem: "47 + 28 = ?",
+          operation: "Addition (जोड़)",
+          steps: [
+            "इकाई (Ones) जोड़ो: 7 + 8 = 15",
+            "5 को नीचे लिखो और 1 को हासिल (Carry) रखो।",
+            "दहाई (Tens) जोड़ो: 4 + 2 = 6",
+            "अब हासिल 1 जोड़ो: 6 + 1 = 7",
+            "पूरा उत्तर = 75",
+          ],
+          answer: "75",
+        },
+        speechHi: "चलो 47 और 28 को एक-एक स्टेप में जोड़ते हैं। पहले इकाई अंक 7 और 8 जोड़ो, बनता है 15। 5 नीचे लिखो और 1 को हासिल ले जाओ। अब दहाई अंक 4 और 2 जोड़ो तो 6 बना, उसमें हासिल 1 जोड़ने पर 7 आया। तो सही उत्तर है 75!",
+        speechEn: "Let's add 47 and 28 step by step. First add the ones: 7 plus 8 equals 15. Write 5 below and carry 1. Next add the tens: 4 plus 2 equals 6, plus the carry 1 equals 7. So the answer is 75!",
+        gesture: "writing",
+        practicePromptHi: "अब हल करें: 36 + 25 = ?",
+        practicePromptEn: "Now solve: 36 + 25 = ?",
+        expectedAnswer: "61",
+      },
+      {
+        id: "ma-2",
+        titleHi: "घटाना (Subtraction): 64 − 29",
+        titleEn: "Subtraction with Borrow",
+        boardLines: [
+          { text: "उधार लेकर घटाना (Borrowing)", tone: "blue" },
+        ],
+        mathBreakdown: {
+          problem: "64 − 29 = ?",
+          operation: "Subtraction (घटाना)",
+          steps: [
+            "इकाई में 4 में से 9 नहीं घट सकता।",
+            "दहाई (6) से 1 उधार लो → 6 बनेगा 5, और 4 बनेगा 14।",
+            "इकाई घटाओ: 14 − 9 = 5",
+            "दहाई घटाओ: 5 − 2 = 3",
+            "पूरा उत्तर = 35",
+          ],
+          answer: "35",
+        },
+        speechHi: "अब घटाना सीखो: 64 माइनस 29। 4 में से 9 नहीं घटता, इसलिए 6 से 1 उधार लो। 4 बन गया 14 और 6 बन गया 5। अब 14 में से 9 गए तो 5 बचा। और 5 में से 2 गए तो 3 बचा। सही उत्तर है 35!",
+        speechEn: "Now let's subtract 64 minus 29. Since 4 is smaller than 9, borrow 1 from 6. Now 6 becomes 5 and 4 becomes 14. Subtract ones: 14 minus 9 is 5. Subtract tens: 5 minus 2 is 3. Answer is 35!",
+        gesture: "point_board",
+        practicePromptHi: "अब हल करें: 52 − 17 = ?",
+        practicePromptEn: "Now solve: 52 − 17 = ?",
+        expectedAnswer: "35",
+      },
+    ],
+  },
+  {
+    id: "math-mul-div",
+    subjectId: "mathematics",
+    titleHi: "गुणा और भाग (Multiply & Divide)",
+    titleEn: "Multiplication & Division",
+    summaryHi: "बड़े गुणा और भाग को आसान स्टेप्स में समझें।",
+    summaryEn: "Break down multiplication and division step by step on the board.",
+    levelHi: "कक्षा 3–5",
+    levelEn: "Intermediate",
+    bundledOffline: true,
+    steps: [
+      {
+        id: "mm-1",
+        titleHi: "गुणा: 24 × 3",
+        titleEn: "Multiply 24 × 3",
+        boardLines: [{ text: "Step-by-step Multiplication", tone: "yellow" }],
+        mathBreakdown: {
+          problem: "24 × 3 = ?",
+          operation: "Multiplication (गुणा)",
+          steps: [
+            "24 को तोड़ो: 20 + 4",
+            "पहले 4 × 3 = 12",
+            "फिर 20 × 3 = 60",
+            "दोनों को जोड़ो: 60 + 12 = 72",
+          ],
+          answer: "72",
+        },
+        speechHi: "24 को 3 से गुणा करने का सबसे आसान तरीका देखो। 24 को 20 और 4 में तोड़ो। 4 तिया 12, और 20 तिया 60। अब 60 और 12 जोड़ो, जवाब आया 72!",
+        speechEn: "Here is the easiest way to multiply 24 by 3. Split 24 into 20 plus 4. 4 times 3 is 12. 20 times 3 is 60. Add them: 60 plus 12 equals 72!",
+        gesture: "writing",
+        practicePromptHi: "हल करें: 15 × 4 = ?",
+        practicePromptEn: "Solve: 15 × 4 = ?",
+        expectedAnswer: "60",
+      },
+      {
+        id: "mm-2",
+        titleHi: "भाग: 84 ÷ 4",
+        titleEn: "Divide 84 ÷ 4",
+        boardLines: [{ text: "Step-by-step Division", tone: "green" }],
+        mathBreakdown: {
+          problem: "84 ÷ 4 = ?",
+          operation: "Division (भाग)",
+          steps: [
+            "पहले दहाई (8) को 4 से भाग दो: 8 ÷ 4 = 2",
+            "शेषफल = 0",
+            "अब इकाई (4) नीचे लाओ: 4 ÷ 4 = 1",
+            "भागफल (Quotient) = 21",
+          ],
+          answer: "21",
+        },
+        speechHi: "अब 84 को 4 से भाग देते हैं। पहले 8 को 4 से भाग दो तो 2 आया। फिर 4 को 4 से भाग दो तो 1 आया। दोनों मिलाकर उत्तर बना 21! जाँच: 21 गुना 4 बराबर 84।",
+        speechEn: "Now divide 84 by 4. First divide 8 by 4 to get 2. Next bring down 4 and divide by 4 to get 1. Together the quotient is 21! Check: 21 times 4 is 84.",
+        gesture: "explain",
+        practicePromptHi: "हल करें: 66 ÷ 3 = ?",
+        practicePromptEn: "Solve: 66 ÷ 3 = ?",
+        expectedAnswer: "22",
+      },
+    ],
+  },
+
+  // 5. TABLES (DEFAULT TABLE)
+  buildTableLesson(5),
+
+  // 6. HINDI & OTHER LANGUAGES
+  {
+    id: "hindi-swar-vyanjan",
+    subjectId: "hindi_lang",
+    titleHi: "हिंदी स्वर, व्यंजन और मात्राएँ",
+    titleEn: "Hindi Swar & Vyanjan",
+    summaryHi: "देवनागरी वर्णमाला, सही उच्चारण और बोर्ड पर लिखने का अभ्यास।",
+    summaryEn: "Learn Hindi vowels, consonants, and pronunciation with tracing.",
+    levelHi: "कक्षा 1–3",
+    levelEn: "Beginner",
+    bundledOffline: true,
+    steps: [
+      {
+        id: "hi-1",
+        titleHi: "स्वर (अ से अः तक)",
+        titleEn: "Hindi Vowels (Swar)",
+        boardLines: [
+          { text: "अ   आ   इ   ई   उ   ऊ", tone: "yellow", large: true },
+          { text: "ऋ   ए   ऐ   ओ   औ   अं   अः", tone: "blue", large: true },
+          { text: "अ → अनार    आ → आम    इ → इमली", tone: "white" },
+        ],
+        diagramId: "trace_a_hi",
+        traceLabel: "अ",
+        speechHi: "आओ हिंदी स्वर पढ़ें। अ से अनार, आ से आम, इ से इमली, ई से ईख, उ से उल्लू, ऊ से ऊन। अब उंगली से बोर्ड पर 'अ' लिखने का अभ्यास करो!",
+        speechEn: "Let's learn Hindi vowels! A for Anaar (pomegranate), Aa for Aam (mango), I for Imli. Now practice tracing the letter 'अ' on the blackboard.",
+        gesture: "writing",
+        practicePromptHi: "बोर्ड पर सुंदर अक्षर 'अ' लिखें",
+        practicePromptEn: "Trace the Hindi letter अ on the board",
+      },
+      {
+        id: "hi-2",
+        titleHi: "व्यंजन (क वर्ग) व मराठी-संस्कृत शब्द",
+        titleEn: "Consonants & Indian Languages",
+        boardLines: [
+          { text: "क (कमल)  ख (खरगोश)  ग (गमला)  घ (घर)", tone: "yellow", large: true },
+          { text: "हिंदी: नमस्ते    |    संस्कृत: नमो नमः", tone: "green" },
+          { text: "मराठी: नमस्कार  |    तमिल: वणक्कम", tone: "blue" },
+          { text: "धन्यवाद = Thanks  |  शुभ प्रभात = Good Morning", tone: "pink" },
+        ],
+        diagramId: "trace_ka_hi",
+        traceLabel: "क",
+        speechHi: "बहुत अच्छे! अब क वर्ग देखो: क से कमल, ख से खरगोश, ग से गमला, घ से घर। और भारत की अन्य भाषाएँ भी जानो: संस्कृत में नमो नमः, मराठी में नमस्कार, और तमिल में वणक्कम कहते हैं।",
+        speechEn: "Very good! Now see Ka, Kha, Ga, Gha. Also learn greetings in other Indian languages: Namoh Namah in Sanskrit, Namaskar in Marathi, and Vanakkam in Tamil.",
+        gesture: "point_board",
+      },
+    ],
+  },
+
+  // 7. SCIENCE (With Animated SVG Diagrams!)
+  {
+    id: "sci-water-cycle",
+    subjectId: "science",
+    titleHi: "जल चक्र (Water Cycle)",
+    titleEn: "The Water Cycle",
+    summaryHi: "सूरज की गर्मी से बादल और बारिश कैसे बनते हैं — चित्र सहित।",
+    summaryEn: "See how evaporation, condensation, and rain work with a live diagram.",
+    levelHi: "कक्षा 3–6",
+    levelEn: "Primary",
+    bundledOffline: true,
+    steps: [
+      {
+        id: "sc-wc-1",
+        titleHi: "वाष्पीकरण → संघनन → वर्षा",
+        titleEn: "Water Cycle Diagram",
+        boardLines: [
+          { text: "1. Evaporation (वाष्पीकरण): सूरज से पानी भाप बनता है", tone: "yellow" },
+          { text: "2. Condensation (संघनन): भाप ठंडी होकर बादल बनाती है", tone: "blue" },
+          { text: "3. Precipitation (वर्षा): बादलों से बारिश गिरती है", tone: "green" },
+        ],
+        diagramId: "water_cycle",
+        speechHi: "बोर्ड पर बना जल चक्र का चित्र देखो। पहले सूरज की गर्मी से नदी का पानी भाप बनकर ऊपर उठता है, इसे वाष्पीकरण कहते हैं। ऊपर जाकर भाप ठंडी होकर बादल बनाती है। फिर यही बादल बारिश बनकर वापस धरती पर आते हैं!",
+        speechEn: "Look at the water cycle diagram on the board. First, sunlight warms river water into vapor—this is evaporation. High up, the vapor cools into clouds—condensation. Finally, water falls back as rain—precipitation!",
+        gesture: "point_board",
+        practicePromptHi: "पानी से भाप बनने की प्रक्रिया को क्या कहते हैं?",
+        practicePromptEn: "What is it called when water turns into vapor?",
+        expectedAnswer: "evaporation",
+      },
+    ],
+  },
+  {
+    id: "sci-plant-parts",
+    subjectId: "science",
+    titleHi: "पौधे के भाग (Parts of a Plant)",
+    titleEn: "Parts of a Plant",
+    summaryHi: "जड़, तना, पत्तियाँ और फूल का काम चित्र के साथ समझें।",
+    summaryEn: "Understand roots, stem, leaves, and flowers on the blackboard.",
+    levelHi: "कक्षा 2–5",
+    levelEn: "Primary",
+    bundledOffline: true,
+    steps: [
+      {
+        id: "sc-pl-1",
+        titleHi: "पौधे का चित्र और कार्य",
+        titleEn: "Plant Structure Diagram",
+        boardLines: [
+          { text: "Flower (फूल): बीज और फल बनाता है", tone: "pink" },
+          { text: "Leaf (पत्ती): सूरज की रोशनी से भोजन बनाती है", tone: "green" },
+          { text: "Stem (तना): पानी को ऊपर पहुँचाता है", tone: "yellow" },
+          { text: "Roots (जड़): मिट्टी से पानी सोखती हैं", tone: "blue" },
+        ],
+        diagramId: "plant_parts",
+        speechHi: "पौधे के चार मुख्य भाग होते हैं। मिट्टी के नीचे जड़ें होती हैं जो पानी सोखती हैं। तना पौधे को सीधा खड़ा रखता है और पानी ऊपर भेजता है। पत्तियाँ सूरज की रोशनी से भोजन बनाती हैं, और फूल से बीज व फल बनते हैं।",
+        speechEn: "A plant has four main parts. Roots drink water from the soil. The stem holds the plant up and carries water. Leaves make food using sunlight, and flowers make seeds and fruits.",
+        gesture: "explain",
+        practicePromptHi: "पौधे का कौन सा भाग भोजन बनाता है?",
+        practicePromptEn: "Which part of a plant makes food?",
+        expectedAnswer: "leaf",
+      },
+    ],
+  },
+  {
+    id: "sci-solar-system",
+    subjectId: "science",
+    titleHi: "सौर मंडल (Solar System)",
+    titleEn: "Our Solar System",
+    summaryHi: "सूर्य और उसके चारों ओर घूमने वाले ग्रह।",
+    summaryEn: "Explore the Sun and planets orbiting in space.",
+    levelHi: "कक्षा 3–6",
+    levelEn: "Primary",
+    bundledOffline: false,
+    steps: [
+      {
+        id: "sc-ss-1",
+        titleHi: "सूर्य और मुख्य ग्रह",
+        titleEn: "Sun and Planets",
+        boardLines: [
+          { text: "Sun (सूर्य) एक चमकता तारा है।", tone: "yellow" },
+          { text: "Mercury, Venus, Earth, Mars", tone: "white" },
+          { text: "Jupiter, Saturn, Uranus, Neptune", tone: "blue" },
+          { text: "Earth (पृथ्वी) पर जीवन और पानी है।", tone: "green" },
+        ],
+        diagramId: "solar_system",
+        speechHi: "हमारे सौर मंडल के केंद्र में सूर्य है। कुल आठ ग्रह सूर्य के चारों ओर घूमते हैं। हमारी पृथ्वी तीसरे नंबर पर है जहाँ हवा, पानी और जीवन है!",
+        speechEn: "The Sun sits at the center of our solar system. Eight planets orbit around it. Our Earth is the third planet from the Sun, full of air, water, and life!",
+        gesture: "point_board",
+      },
+    ],
+  },
+  {
+    id: "sci-matter",
+    subjectId: "science",
+    titleHi: "पदार्थ की तीन अवस्थाएँ",
+    titleEn: "States of Matter",
+    summaryHi: "Solid, Liquid और Gas में अणुओं की बनावट।",
+    summaryEn: "Compare molecules in solids, liquids, and gases.",
+    levelHi: "कक्षा 4–6",
+    levelEn: "Intermediate",
+    bundledOffline: false,
+    steps: [
+      {
+        id: "sc-sm-1",
+        titleHi: "ठोस, द्रव और गैस",
+        titleEn: "Solid, Liquid & Gas",
+        boardLines: [
+          { text: "Solid (ठोस): निश्चित आकार — जैसे बर्फ, पत्थर", tone: "blue" },
+          { text: "Liquid (द्रव): बहता है — जैसे पानी, दूध", tone: "green" },
+          { text: "Gas (गैस): फैल जाती है — जैसे हवा, भाप", tone: "yellow" },
+        ],
+        diagramId: "states_of_matter",
+        speechHi: "पदार्थ तीन रूपों में पाया जाता है: Solid यानी ठोस, जिसके कण पास-पास बंधे होते हैं। Liquid यानी द्रव, जो बह सकता है। और Gas, जिसके कण दूर-दूर उड़ते हैं!",
+        speechEn: "Matter exists in three states: solid with tightly packed particles, liquid that flows freely, and gas whose particles spread everywhere!",
+        gesture: "explain",
+      },
+    ],
+  },
+
+  // 8. GENERAL KNOWLEDGE
+  {
+    id: "gk-india",
+    subjectId: "gk",
+    titleHi: "भारत के राष्ट्रीय प्रतीक",
+    titleEn: "National Symbols of India",
+    summaryHi: "राष्ट्रीय पक्षी, पशु, फूल, ध्वज और मुख्य सामान्य ज्ञान।",
+    summaryEn: "Essential general knowledge about India's national symbols.",
+    levelHi: "सभी कक्षाएँ",
+    levelEn: "All Grades",
+    bundledOffline: true,
+    steps: [
+      {
+        id: "gk-1",
+        titleHi: "प्रमुख राष्ट्रीय प्रतीक",
+        titleEn: "Key National Symbols",
+        boardLines: [
+          { text: "National Bird (पक्षी):    Peacock (मोर)", tone: "blue", large: true },
+          { text: "National Animal (पशु):   Tiger (बाघ)", tone: "yellow", large: true },
+          { text: "National Flower (फूल):   Lotus (कमल)", tone: "pink", large: true },
+          { text: "National Flag (ध्वज):    Tiranga (तिरंगा)", tone: "green", large: true },
+        ],
+        speechHi: "आओ भारत के राष्ट्रीय प्रतीक याद करें। हमारा राष्ट्रीय पक्षी मोर है। राष्ट्रीय पशु बाघ है। राष्ट्रीय फूल कमल है, और हमारे राष्ट्रीय ध्वज को तिरंगा कहते हैं!",
+        speechEn: "Let's remember India's national symbols! Our national bird is the peacock. Our national animal is the tiger. Our national flower is the lotus, and our flag is the Tiranga!",
+        gesture: "celebrate",
+        practicePromptHi: "भारत का राष्ट्रीय पक्षी कौन सा है?",
+        practicePromptEn: "What is the national bird of India?",
+        expectedAnswer: "peacock",
+      },
+      {
+        id: "gk-2",
+        titleHi: "चार दिशाएँ और सात दिन",
+        titleEn: "Directions & Days",
+        boardLines: [
+          { text: "North (उत्तर)  |  South (दक्षिण)", tone: "yellow" },
+          { text: "East (पूर्व)    |  West (पश्चिम)", tone: "blue" },
+          { text: "सूरज हमेशा पूर्व (East) से निकलता है।", tone: "white" },
+          { text: "1 सप्ताह = 7 दिन  |  1 वर्ष = 12 महीने", tone: "green" },
+        ],
+        speechHi: "चार मुख्य दिशाएँ होती हैं: उत्तर, दक्षिण, पूर्व और पश्चिम। सूरज हमेशा पूर्व यानी East दिशा से निकलता है और पश्चिम में डूबता है।",
+        speechEn: "There are four main directions: North, South, East, and West. The sun always rises in the East and sets in the West.",
+        gesture: "explain",
+      },
+    ],
+  },
+
+  // 9. DRAWING & WRITING PRACTICE
+  {
+    id: "draw-house-flower",
+    subjectId: "drawing_writing",
+    titleHi: "घर, फूल और अंक 5 का अभ्यास",
+    titleEn: "Draw a House, Flower & 5",
+    summaryHi: "बोर्ड पर डॉटेड गाइड की मदद से उंगली से चित्र और लेखन अभ्यास।",
+    summaryEn: "Trace simple shapes, a house, a flower, and number 5 on the chalkboard.",
+    levelHi: "कक्षा 1–3",
+    levelEn: "All Kids",
+    bundledOffline: true,
+    steps: [
+      {
+        id: "dw-1",
+        titleHi: "छोटा सुंदर घर (House)",
+        titleEn: "Draw a Simple House",
+        boardLines: [
+          { text: "1. पहले ऊपर एक त्रिकोण (Triangle) छत बनाएँ।", tone: "yellow" },
+          { text: "2. नीचे एक चौकोर (Square) दीवार बनाएँ।", tone: "blue" },
+          { text: "3. बीच में दरवाज़ा और दो खिड़कियाँ जोड़ें।", tone: "white" },
+        ],
+        diagramId: "draw_house",
+        traceLabel: "HOUSE",
+        speechHi: "अब तुम्हारी बारी है! 'मेरी बारी (लिखें)' बटन दबाओ और बोर्ड पर बने बिंदुओं के ऊपर उंगली से एक प्यारा सा घर बनाओ। बन जाने पर 'जाँचो' बटन दबाना!",
+        speechEn: "Now it's your turn! Tap 'Write Mode' and trace a cute house on the board with your finger. When you finish, tap Check so I can see it!",
+        gesture: "writing",
+        practicePromptHi: "बोर्ड पर एक घर का चित्र बनाएँ",
+        practicePromptEn: "Draw a simple house on the board",
+      },
+      {
+        id: "dw-2",
+        titleHi: "फूल का चित्र (Flower)",
+        titleEn: "Draw a Flower",
+        boardLines: [
+          { text: "1. बीच में छोटा गोल बनाएँ।", tone: "yellow" },
+          { text: "2. चारों ओर 6 पंखुड़ियाँ बनाएँ।", tone: "pink" },
+          { text: "3. नीचे हरा तना और पत्तियाँ जोड़ें।", tone: "green" },
+        ],
+        diagramId: "draw_flower",
+        traceLabel: "FLOWER",
+        speechHi: "शाबाश! अब चलो एक सुंदर फूल बनाते हैं। बीच में गोल, चारों तरफ पंखुड़ियाँ और नीचे हरा तना। अलग-अलग रंग के चॉक से बनाओ!",
+        speechEn: "Awesome! Now let's draw a pretty flower. A circle in the middle, petals around it, and a green stem below. Try colorful chalk!",
+        gesture: "point_board",
+        practicePromptHi: "बोर्ड पर रंगीन फूल बनाएँ",
+        practicePromptEn: "Draw a colorful flower on the board",
+      },
+      {
+        id: "dw-3",
+        titleHi: "अंक 5 (Number 5) लिखने का अभ्यास",
+        titleEn: "Practice Writing Number 5",
+        boardLines: [
+          { text: "5  =  Five  (पाँच)", tone: "yellow", large: true },
+          { text: "ऊपर आड़ी रेखा → सीधी नीचे → गोल घुमाव।", tone: "white" },
+        ],
+        diagramId: "trace_number_5",
+        traceLabel: "5",
+        speechHi: "अब अंक 5 साफ और सुंदर अक्षरों में लिखने का अभ्यास करो। पहले ऊपर की लाइन, फिर नीचे, फिर गोल घुमाव!",
+        speechEn: "Now practice writing a neat number 5. Across the top, straight down, and curve around!",
+        gesture: "writing",
+        practicePromptHi: "बोर्ड पर साफ अक्षर 5 लिखें",
+        practicePromptEn: "Write a neat number 5 on the board",
+        expectedAnswer: "5",
+      },
+    ],
+  },
+];
+
+export function getLessonsForSubject(
+  subjectId: string,
+  customLessons: Lesson[],
+  activeTableNum: number
+): Lesson[] {
+  if (subjectId === "tables") {
+    const customTables = customLessons.filter((l) => l.subjectId === "tables");
+    return [buildTableLesson(activeTableNum), ...customTables];
+  }
+  const bundled = CURRICULUM_LESSONS.filter((l) => l.subjectId === subjectId);
+  const custom = customLessons.filter((l) => l.subjectId === subjectId);
+  return [...custom, ...bundled];
+}
