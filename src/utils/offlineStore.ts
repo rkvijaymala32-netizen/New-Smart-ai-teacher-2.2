@@ -88,20 +88,20 @@ export function loadVoicePrefs(): VoicePrefs {
   try {
     const raw = localStorage.getItem(VOICE_PREF_KEY);
     if (!raw) {
-      return { voiceName: "Puck", rate: 1, muted: false, useStudioVoice: true };
+      return { voiceName: "Kore", rate: 1, muted: false, useStudioVoice: true };
     }
     const parsed = JSON.parse(raw) as Partial<VoicePrefs>;
     return {
       voiceName:
         parsed.voiceName === "Zephyr" || parsed.voiceName === "Kore" || parsed.voiceName === "Puck"
           ? parsed.voiceName
-          : "Puck",
+          : "Kore",
       rate: typeof parsed.rate === "number" ? Math.min(1.4, Math.max(0.7, parsed.rate)) : 1,
       muted: Boolean(parsed.muted),
       useStudioVoice: parsed.useStudioVoice !== false,
     };
   } catch {
-    return { voiceName: "Puck", rate: 1, muted: false, useStudioVoice: true };
+    return { voiceName: "Kore", rate: 1, muted: false, useStudioVoice: true };
   }
 }
 

@@ -329,8 +329,8 @@ Do not use markdown or emojis in speechText.`,
     const text = clampString(req.body?.text, 750);
     const language = req.body?.language === "en" ? "en" : "hi";
     const allowedVoices = new Set(["Puck", "Zephyr", "Kore"]);
-    const requestedVoice = typeof req.body?.voiceName === "string" ? req.body.voiceName : "Puck";
-    const voice = allowedVoices.has(requestedVoice) ? requestedVoice : "Puck";
+    const requestedVoice = typeof req.body?.voiceName === "string" ? req.body.voiceName : "Kore";
+    const voice = allowedVoices.has(requestedVoice) ? requestedVoice : "Kore";
 
     if (!text) {
       res.status(400).json({ error: "Text is required for speech generation." });
@@ -349,8 +349,8 @@ Do not use markdown or emojis in speechText.`,
     try {
       const styleHint =
         language === "hi"
-          ? "Warm, crystal-clear, cheerful friendly robot teacher speaking natural, slow-paced Hindi for primary school kids with joyful expression and clear pronunciation."
-          : "Warm, crystal-clear, cheerful friendly robot teacher speaking clear, encouraging English for primary school kids with lively expression and crisp diction.";
+          ? "Warm, crystal-clear, caring female Indian primary school class teacher speaking natural, slow-paced Hindi for young kids with joyful expression and clear pronunciation."
+          : "Warm, crystal-clear, caring female Indian primary school class teacher speaking clear, encouraging English for young kids with lively expression and crisp diction.";
 
       const interaction = await audioAi.interactions.create({
         model: TTS_MODEL,

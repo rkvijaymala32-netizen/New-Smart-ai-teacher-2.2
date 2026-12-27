@@ -240,8 +240,8 @@ export default function App() {
     setGesture("wave");
     const greeting =
       language === "hi"
-        ? "नमस्ते प्यारे दोस्त! मैं रोबोगुरु हूँ, तुम्हारा 3D AI रोबोट टीचर। चलो आज कुछ नया और मज़ेदार सीखते हैं!"
-        : "Hello my friend! I am RoboGuru, your 3D AI Robot Teacher. Let's learn something awesome today!";
+        ? "नमस्ते प्यारे बच्चों! मैं आपकी क्लास टीचर हूँ। चलो आज बोर्ड पर कुछ नया और मज़ेदार सीखते हैं!"
+        : "Hello my dear students! I am your class teacher. Let's learn something wonderful on the board today!";
     void speech.speak(greeting, {
       lang: language,
       onEnd: () => setGesture("idle"),
@@ -771,7 +771,7 @@ export default function App() {
                     {(
                       [
                         { id: "wide", label: language === "hi" ? "पूरा" : "Wide" },
-                        { id: "teacher", label: language === "hi" ? "रोबोट" : "Robot" },
+                        { id: "teacher", label: language === "hi" ? "टीचर" : "Teacher" },
                         { id: "board", label: language === "hi" ? "बोर्ड" : "Board" },
                       ] as Array<{ id: ClassroomCameraPreset; label: string }>
                     ).map((cam) => (
@@ -803,9 +803,9 @@ export default function App() {
                       aria-label="Robot voice style"
                       className="h-10 rounded-lg border border-[#DCE4EE] dark:border-slate-700 bg-white dark:bg-slate-800 px-2 text-xs font-medium text-[#1E293B] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/25"
                     >
-                      <option value="Puck">Puck (Cheerful)</option>
+                      <option value="Kore">Kore (Warm Mam)</option>
                       <option value="Zephyr">Zephyr (Bright)</option>
-                      <option value="Kore">Kore (Warm)</option>
+                      <option value="Puck">Puck (Cheerful)</option>
                     </select>
 
                     <button
@@ -849,7 +849,7 @@ export default function App() {
                       className="h-10 px-3.5 rounded-lg border border-[#DCE4EE] dark:border-slate-700 bg-white dark:bg-slate-800 text-[#1E293B] dark:text-slate-100 hover:bg-[#F3F5F9] dark:hover:bg-slate-700 text-sm font-medium flex items-center gap-1.5 whitespace-nowrap"
                     >
                       <PenTool className="w-4 h-4" />
-                      <span className="hidden md:inline">{language === "hi" ? "लिखें" : "Write"}</span>
+                      <span>{language === "hi" ? "लिखें" : "Write"}</span>
                     </button>
                   </div>
                 </div>
@@ -978,7 +978,7 @@ export default function App() {
       <footer className="border-t border-[#DCE4EE] dark:border-slate-800 bg-white dark:bg-[#111827] mt-6 transition-colors">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#64748B] dark:text-slate-400">
           <span>
-            Smart Kids AI School — {language === "hi" ? "एक ही 3D AI रोबोट शिक्षक" : "One 3D AI Robot Teacher"}
+            Smart Kids AI School — {language === "hi" ? "आपकी AI क्लास टीचर" : "Your AI Class Teacher"}
           </span>
 
           {!isInstalled && (isInstallable || isIOS) && (

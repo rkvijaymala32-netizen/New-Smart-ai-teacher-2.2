@@ -556,7 +556,7 @@ export const DigitalBlackboard: React.FC<DigitalBlackboardProps> = ({
                 ? "रोकें"
                 : "Pause"
               : language === "hi"
-                ? "रोबोट पढ़ाएँ"
+                ? "टीचर पढ़ाएँ"
                 : "Teach Lesson"}
           </button>
 
@@ -630,7 +630,7 @@ export const DigitalBlackboard: React.FC<DigitalBlackboardProps> = ({
                   ? "जाँच रहे हैं…"
                   : "Checking…"
                 : language === "hi"
-                  ? "रोबोगुरु जाँचो"
+                  ? "टीचर जाँचो"
                   : "Check My Work"}
             </button>
           </div>
